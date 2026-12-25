@@ -374,7 +374,7 @@ describe('NikkiDash UI components & XSS safety', () => {
     const { getByText: getLoginText } = render(
       <LoginPage
         authInfo={{
-          version: '0.9.0',
+          version: '0.9.1',
           title: 'NikkiDash',
           access_mode: 'lan_noauth',
           lan_guest_enabled: false,
@@ -396,7 +396,7 @@ describe('NikkiDash UI components & XSS safety', () => {
     vi.spyOn(nikkiApi, 'getAccess').mockResolvedValue({
       ok: true,
       access: {
-        version: '0.9.0',
+        version: '0.9.1',
         enabled: true,
         access_mode: 'lan_noauth',
         http_port: 18080,

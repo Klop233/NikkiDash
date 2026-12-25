@@ -162,6 +162,10 @@ const pkgInfoText = [
 ].join('\n');
 
 const postInstallText = `#!/bin/sh
+if [ -f /etc/init.d/nikki-dash.apk-new ] && [ ! -L /etc/init.d/nikki-dash.apk-new ] && [ -s /etc/init.d/nikki-dash.apk-new ]; then
+\tmv -f /etc/init.d/nikki-dash.apk-new /etc/init.d/nikki-dash
+\tchmod 755 /etc/init.d/nikki-dash
+fi
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/* >/dev/null 2>&1 || true
 if [ -S /var/run/ubus/ubus.sock ] && [ -x /etc/init.d/nikki-dash ]; then
 \t/etc/init.d/rpcd reload >/dev/null 2>&1 || /etc/init.d/rpcd restart >/dev/null 2>&1 || true
@@ -170,6 +174,8 @@ if [ -S /var/run/ubus/ubus.sock ] && [ -x /etc/init.d/nikki-dash ]; then
 fi
 exit 0
 `;
+
+const postUpgradeText = postInstallText;
 
 const preDeinstallText = `#!/bin/sh
 if [ -x /etc/init.d/nikki-dash ]; then
@@ -197,6 +203,7 @@ exit 0
 const controlEntries = [
   { name: '.PKGINFO', mode: 0o644, typeflag: '0', data: Buffer.from(pkgInfoText, 'utf8') },
   { name: '.post-install', mode: 0o755, typeflag: '0', data: Buffer.from(postInstallText, 'utf8') },
+  { name: '.post-upgrade', mode: 0o755, typeflag: '0', data: Buffer.from(postUpgradeText, 'utf8') },
   { name: '.pre-deinstall', mode: 0o755, typeflag: '0', data: Buffer.from(preDeinstallText, 'utf8') }
 ];
 

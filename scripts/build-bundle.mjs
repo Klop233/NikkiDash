@@ -21,7 +21,7 @@ const getMakeVar = (name, fallback = '') => {
   return m ? m[1].trim() : fallback;
 };
 
-const pkgVersion = getMakeVar('PKG_VERSION', '0.9.0');
+const pkgVersion = getMakeVar('PKG_VERSION', '0.9.1');
 const pkgRelease = getMakeVar('PKG_RELEASE', '1');
 const fullVersion = `${pkgVersion}-r${pkgRelease}`;
 
@@ -251,7 +251,15 @@ const BUNDLE_DEPS = [
   'kmod-dummy'
 ];
 
-const POST_INSTALL_BODY = `mkdir -p /etc/nikki/profiles /etc/nikki/subscriptions /etc/nikki/run/providers/rule /etc/nikki/run/providers/proxy
+const POST_INSTALL_BODY = `if [ -f /etc/init.d/nikki-dash.apk-new ] && [ ! -L /etc/init.d/nikki-dash.apk-new ] && [ -s /etc/init.d/nikki-dash.apk-new ]; then
+\tmv -f /etc/init.d/nikki-dash.apk-new /etc/init.d/nikki-dash
+\tchmod 755 /etc/init.d/nikki-dash
+fi
+if [ -f /etc/init.d/nikki.apk-new ] && [ ! -L /etc/init.d/nikki.apk-new ] && [ -s /etc/init.d/nikki.apk-new ]; then
+\tmv -f /etc/init.d/nikki.apk-new /etc/init.d/nikki
+\tchmod 755 /etc/init.d/nikki
+fi
+mkdir -p /etc/nikki/profiles /etc/nikki/subscriptions /etc/nikki/run/providers/rule /etc/nikki/run/providers/proxy
 # Initialize /etc/config/nikki and /etc/nikki/mixin.yaml ONLY when absent so existing configs are never clobbered
 if [ ! -f /etc/config/nikki ] && [ -f /usr/share/nikki-dash/defaults/nikki.conf ]; then
 \tcp /usr/share/nikki-dash/defaults/nikki.conf /etc/config/nikki
@@ -377,11 +385,13 @@ function buildApk(arch, sortedEntries, manifest) {
   ].join('\n');
 
   const postInstallText = `#!/bin/sh\n${POST_INSTALL_BODY}`;
+  const postUpgradeText = postInstallText;
   const preDeinstallText = `#!/bin/sh\n${PRE_REMOVE_BODY}`;
 
   const controlEntries = [
     { name: '.PKGINFO', mode: 0o644, typeflag: '0', data: Buffer.from(pkgInfoText, 'utf8') },
     { name: '.post-install', mode: 0o755, typeflag: '0', data: Buffer.from(postInstallText, 'utf8') },
+    { name: '.post-upgrade', mode: 0o755, typeflag: '0', data: Buffer.from(postUpgradeText, 'utf8') },
     { name: '.pre-deinstall', mode: 0o755, typeflag: '0', data: Buffer.from(preDeinstallText, 'utf8') }
   ];
 

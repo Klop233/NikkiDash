@@ -139,7 +139,7 @@ export function Layout(props: {
       : props.session.isGuest
         ? (lang === 'en-US' ? 'G' : '客')
         : props.session.username.slice(0, 1).toUpperCase()) || 'U';
-  const versionText = `v${props.status?.dash_version || '0.9.0'}`;
+  const versionText = `v${props.status?.dash_version || '0.9.1'}`;
 
   const navigate = (p: PageId) => {
     props.onNavigate(p);

@@ -61,6 +61,18 @@ describe('Static security invariants for OpenWrt package', () => {
     expect(mk).toContain('rpcd.nikki_dash_noauth');
   });
 
+  it('APK build scripts emit .post-upgrade and only promote init script .apk-new files (never /etc/config)', () => {
+    const scriptsRoot = path.resolve(__dirname, '../scripts');
+    for (const file of ['build-apk.mjs', 'build-bundle.mjs']) {
+      const src = readFileSync(path.join(scriptsRoot, file), 'utf8');
+      expect(src).toContain("'.post-upgrade'");
+      expect(src).toContain('/etc/init.d/nikki-dash.apk-new');
+      expect(src).not.toMatch(/mv\s+-f\s+\/etc\/config\//);
+    }
+    const bundleSrc = readFileSync(path.join(scriptsRoot, 'build-bundle.mjs'), 'utf8');
+    expect(bundleSrc).toContain('/etc/init.d/nikki.apk-new');
+  });
+
   it('Makefile does not hard-depend on nikki or luci-app-nikki and never modifies /etc/config/nikki in postinst', () => {
     const mk = readFileSync(path.join(pkgRoot, 'Makefile'), 'utf8');
     const dependsMatch = mk.match(/^  DEPENDS:=.+$/m);
