@@ -13,28 +13,28 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Radii: 4px controls, 8px cards/dialogs/alerts, pill for tags/switches/avatars */
+  color-scheme: light;
   --radius-xs: 4px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   /* Layout geometry */
-  --sidebar-width: 240px;
+  --sidebar-width: 226px;
   --sidebar-rail-width: 64px;
-  --topbar-height: 56px;
+  --topbar-height: 68px;
   --control-height: 36px;
   --transition: 140ms ease;
 
-  /* Neutral palette (Light - Xingling / MioLab Web UI v1.0) */
-  --bg-page: #F7F8FA;
+  /* Neutrals */
+  --bg-page: #f5f7fc;
   --bg-surface: #FFFFFF;
   --bg-hover: #F1F3F5;
   --border: #E4E7EC;
-  --border-strong: #8A94A3;
-  --text: #1F2937;
-  --text-muted: #5B6472;
+  --border-strong: #8995a9;
+  --text: #172641;
+  --text-muted: #60708a;
 
   /* Legacy aliases mapped to official tokens */
   --bg: var(--bg-page);
@@ -45,10 +45,10 @@
   --text-secondary: var(--text-muted);
 
   /* Action Blue (sole accent color) */
-  --accent: #2B5FD9;
+  --accent: #2964eb;
   --accent-hover: #234DB5;
-  --accent-text: #2B5FD9;
-  --accent-subtle: #EAF1FB;
+  --accent-text: #2964eb;
+  --accent-subtle: #eaf1ff;
   --accent-soft: var(--accent-subtle);
   --accent-border: var(--accent);
 
@@ -61,8 +61,8 @@
   --danger-solid: #B42318;
   --danger-solid-hover: #961B12;
   --danger-subtle: #FDECEA;
-  --info: #2B5FD9;
-  --info-subtle: #EAF1FB;
+  --info: #2964eb;
+  --info-subtle: #eaf1ff;
 
   /* Status aliases */
   --green: var(--success);
@@ -74,7 +74,7 @@
 
   /* Floating layer, toast & terminal tokens */
   --overlay-bg: rgba(31, 41, 55, 0.4);
-  --shadow-sm: none;
+  --shadow-sm: 0 2px 5px rgb(26 55 105 / 4%);
   --shadow-float: 0 4px 16px rgba(31, 41, 55, 0.1);
   --shadow-md: var(--shadow-float);
 
@@ -93,11 +93,12 @@
 }
 
 [data-theme="dark"] {
-  /* Neutral palette (Dark - Xingling / MioLab Web UI v1.0) */
-  --bg-page: #0F1115;
-  --bg-surface: #171A21;
-  --bg-hover: #1F232B;
-  --border: #2A2F3A;
+  color-scheme: dark;
+  /* Neutrals */
+  --bg-page: #0e1522;
+  --bg-surface: #172031;
+  --bg-hover: #202d42;
+  --border: #2a3850;
   --border-strong: #5E6878;
   --text: #E6E8EC;
   --text-muted: #A1A9B6;

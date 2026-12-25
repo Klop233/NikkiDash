@@ -25,6 +25,8 @@ export class RpcError extends Error {
 let memorySid = '';
 let reqCounter = 1;
 let onAuthExpired: (() => void) | null = null;
+let onAutoRenew: (() => Promise<string | null>) | null = null;
+let renewInFlight: Promise<string | null> | null = null;
 let sessionProbeInFlight: Promise<boolean> | null = null;
 
 const SESSION_STORAGE_KEY = 'nikki_dash_session_v1';
@@ -33,6 +35,7 @@ export interface StoredSession {
   sid: string;
   username: string;
   isGuest: boolean;
+  isNoAuth?: boolean;
   isAdmin: boolean;
   expiresAt: number;
 }
@@ -74,6 +77,7 @@ export function loadStoredSession(): StoredSession | null {
           sid: parsed.sid,
           username: parsed.username,
           isGuest: Boolean(parsed.isGuest),
+          isNoAuth: Boolean(parsed.isNoAuth),
           isAdmin: Boolean(parsed.isAdmin),
           expiresAt: typeof parsed.expiresAt === 'number' ? parsed.expiresAt : Date.now() + 3600_000
         };
@@ -166,10 +170,32 @@ export function setAuthExpiredHandler(fn: (() => void) | null): void {
   onAuthExpired = fn;
 }
 
+export function setAutoRenewHandler(fn: (() => Promise<string | null>) | null): void {
+  onAutoRenew = fn;
+}
+
+async function attemptAutoRenew(): Promise<string | null> {
+  if (!onAutoRenew) return null;
+  if (renewInFlight) return renewInFlight;
+  const handler = onAutoRenew;
+  renewInFlight = (async () => {
+    try {
+      const nextSid = await handler();
+      return typeof nextSid === 'string' && nextSid.length === 32 ? nextSid : null;
+    } catch {
+      return null;
+    } finally {
+      renewInFlight = null;
+    }
+  })();
+  return renewInFlight;
+}
+
 export interface CallOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   unauthenticated?: boolean;
+  _retried?: boolean;
 }
 
 export async function ubusCall<T = Record<string, unknown>>(
@@ -231,18 +257,25 @@ export async function ubusCall<T = Record<string, unknown>>(
       const msg = String(data.error.message || 'RPC error');
       if (code === -32001 || code === -32002 || code === 6) {
         if (!options.unauthenticated && object !== 'session') {
-          if (code === -32001) {
+          let sessionDead = code === -32001;
+          if (!sessionDead && code === -32002 && memorySid) {
+            const alive = await verifySessionStillAlive(memorySid);
+            sessionDead = !alive;
+          }
+          if (sessionDead) {
+            if (!options._retried && onAutoRenew) {
+              const renewedSid = await attemptAutoRenew();
+              if (renewedSid) {
+                clearTimeout(timer);
+                if (externalSignal) {
+                  externalSignal.removeEventListener('abort', onExternalAbort);
+                }
+                return await ubusCall<T>(object, method, params, { ...options, _retried: true });
+              }
+            }
             clearSessionSid();
             onAuthExpired?.();
             throw new RpcError('SESSION_EXPIRED', '登录会话已过期，请重新登录', code);
-          }
-          if (code === -32002 && memorySid) {
-            const alive = await verifySessionStillAlive(memorySid);
-            if (!alive) {
-              clearSessionSid();
-              onAuthExpired?.();
-              throw new RpcError('SESSION_EXPIRED', '登录会话已过期，请重新登录', code);
-            }
           }
           throw new RpcError('ACCESS_DENIED', '权限不足或当前身份不允许此操作', code);
         }

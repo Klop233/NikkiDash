@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { nikkiApi } from '../api/nikki';
 import { usePolling } from '../hooks/usePolling';
-import { TrafficChart } from '../components/TrafficChart';
+import { TrafficChart, type TrafficSample } from '../components/TrafficChart';
 import { StateView } from '../components/StateView';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { IconError, IconWarning } from '../components/Icons';
+import {
+  IconActivity, IconBolt, IconCheck, IconChevronRight, IconError, IconPower,
+  IconProxies, IconRefresh, IconRules, IconShield, IconSliders, IconWarning
+} from '../components/Icons';
 import {
   delayColorClass,
   formatBytes,
@@ -80,10 +83,10 @@ const GROUP_TYPE_LABEL: Record<string, string> = {
   Relay: '链式代理'
 };
 
-const MODE_OPTIONS: Array<{ id: ProxyMode; title: string; desc: string }> = [
-  { id: 'rule', title: '规则模式', desc: '按分流规则智能路由' },
-  { id: 'global', title: '全局模式', desc: '全部流量走全局出口' },
-  { id: 'direct', title: '直连模式', desc: '跳过代理全部直连' }
+const MODE_OPTIONS: Array<{ id: ProxyMode; title: string; desc: string; icon: typeof IconRules }> = [
+  { id: 'rule', icon: IconRules, title: '规则模式', desc: '按分流规则智能路由' },
+  { id: 'global', icon: IconProxies, title: '全局模式', desc: '全部流量走全局出口' },
+  { id: 'direct', icon: IconBolt, title: '直连模式', desc: '跳过代理全部直连' }
 ];
 
 export function OverviewPage(props: {
@@ -105,10 +108,7 @@ export function OverviewPage(props: {
 }) {
   const [metrics, setMetrics] = useState<OverviewMetricsResponse | null>(null);
   const [metricsErr, setMetricsErr] = useState<string | null>(null);
-  const [upRate, setUpRate] = useState(0);
-  const [downRate, setDownRate] = useState(0);
-  const [upHist, setUpHist] = useState<number[]>([0]);
-  const [downHist, setDownHist] = useState<number[]>([0]);
+  const [samples, setSamples] = useState<TrafficSample[]>([]);
   const prevRef = useRef<{ up: number; down: number; ts: number } | null>(null);
   const [fixModal, setFixModal] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -116,6 +116,7 @@ export function OverviewPage(props: {
 
   const [probe, setProbe] = useState<NetworkProbeResponse | null>(null);
   const [probeErr, setProbeErr] = useState<string | null>(null);
+  const [probePending, setProbePending] = useState(true);
   const autoProbedRef = useRef(false);
 
   const running = props.status?.running ?? false;
@@ -123,10 +124,7 @@ export function OverviewPage(props: {
   useEffect(() => {
     prevRef.current = null;
     if (!running) {
-      setUpRate(0);
-      setDownRate(0);
-      setUpHist([0]);
-      setDownHist([0]);
+      setSamples([]);
       setMetrics(null);
       setMetricsErr(null);
     }
@@ -140,14 +138,15 @@ export function OverviewPage(props: {
       setMetrics(data);
       setMetricsErr(null);
       const now = Date.now();
-      if (prevRef.current) {
-        const dt = Math.max(0.5, (now - prevRef.current.ts) / 1000);
-        const du = Math.max(0, (data.upload_total - prevRef.current.up) / dt);
-        const dd = Math.max(0, (data.download_total - prevRef.current.down) / dt);
-        setUpRate(du);
-        setDownRate(dd);
-        setUpHist((h) => [...h.slice(-29), du]);
-        setDownHist((h) => [...h.slice(-29), dd]);
+      const prev = prevRef.current;
+      if (prev && (data.upload_total < prev.up || data.download_total < prev.down || now - prev.ts > 12_000)) {
+        // A counter reset or a long gap is not an interval of zero traffic.
+        setSamples([]);
+      } else if (prev && now > prev.ts) {
+        const dt = (now - prev.ts) / 1000;
+        const up = (data.upload_total - prev.up) / dt;
+        const down = (data.download_total - prev.down) / dt;
+        setSamples((history) => [...history.slice(-29), { up, down, ts: now }]);
       }
       prevRef.current = { up: data.upload_total, down: data.download_total, ts: now };
     },
@@ -159,12 +158,16 @@ export function OverviewPage(props: {
 
   // Load cached network probe on mount; auto-trigger if idle or older than 5 minutes
   const triggerProbe = useCallback(async () => {
+    setProbePending(true);
     setProbeErr(null);
     try {
       const res = await nikkiApi.runNetworkProbe();
       setProbe(res);
+      if (res.status === 'error') setProbeErr(res.error || '网络检测失败');
     } catch (err) {
       setProbeErr((err as Error)?.message || '启动网络质量检测失败');
+    } finally {
+      setProbePending(false);
     }
   }, []);
 
@@ -175,7 +178,7 @@ export function OverviewPage(props: {
         const res = await nikkiApi.getNetworkProbe();
         if (!active) return;
         setProbe(res);
-        setProbeErr(null);
+        setProbeErr(res.status === 'error' ? res.error || '网络检测失败' : null);
         const ageSec = res.updated_at ? Math.floor(Date.now() / 1000) - res.updated_at : 999999;
         if (!autoProbedRef.current && (res.status === 'idle' || (res.status === 'done' && ageSec > 300))) {
           autoProbedRef.current = true;
@@ -184,6 +187,8 @@ export function OverviewPage(props: {
       } catch (err) {
         if (!active) return;
         setProbeErr((err as Error)?.message || '读取网络检测状态失败');
+      } finally {
+        if (active) setProbePending(false);
       }
     };
     void init();
@@ -192,7 +197,7 @@ export function OverviewPage(props: {
     };
   }, [triggerProbe]);
 
-  const probeRunning = probe?.status === 'running';
+  const probeRunning = probePending || probe?.status === 'running';
   const fetchProbe = useCallback((signal: AbortSignal) => nikkiApi.getNetworkProbe({ signal, timeoutMs: 6000 }), []);
 
   usePolling(
@@ -204,7 +209,7 @@ export function OverviewPage(props: {
     (err) => {
       setProbeErr((err as Error)?.message || '读取检测结果失败');
     },
-    { intervalMs: 900, enabled: probeRunning }
+    { intervalMs: 900, enabled: probe?.status === 'running' }
   );
 
   const activeSub = useMemo(() => {
@@ -215,13 +220,18 @@ export function OverviewPage(props: {
       const id = raw.slice('subscription:'.length);
       return subs.find((s) => s.id === id) || null;
     }
+    if (raw.startsWith('file:')) return null;
     return subs.find((s) => s.active) || null;
   }, [props.profiles, props.status?.profile]);
 
-  const handleCopyIp = (ip?: string) => {
+  const handleCopyIp = async (ip?: string) => {
     if (!ip) return;
-    void navigator.clipboard?.writeText(ip);
-    props.notify('success', `已复制 IP：${ip}`);
+    try {
+      await navigator.clipboard.writeText(ip);
+      props.notify('success', `已复制 IP：${ip}`);
+    } catch {
+      props.notify('error', '无法访问剪贴板，请选中 IP 地址手动复制。');
+    }
   };
 
   const handleFlushFakeIp = async () => {
@@ -266,6 +276,9 @@ export function OverviewPage(props: {
   }
 
   const st = props.status;
+  const latest = samples[samples.length - 1];
+  const live = running && !metricsErr ? metrics : null;
+  const chartMessage = !running ? '启动代理后显示流量趋势' : metricsErr ? '暂时无法获取速率数据' : undefined;
   const coreVer = st.core_version || props.capabilities?.versions.core || '—';
   const profLabel = props.profileDisplayName || (st.profile ? st.profile.replace(/^(file|subscription):/, '') : '未选择');
 
@@ -287,13 +300,15 @@ export function OverviewPage(props: {
     subPct === null ? '' : subPct >= 95 ? 'progress-fill-danger' : subPct >= 80 ? 'progress-fill-warning' : '';
 
   return (
-    <div>
+    <div class="overview">
       <div class="page-header">
         <div>
           <h1 class="page-title">运行总览</h1>
-          <p class="page-desc">实时监控 Nikki 透明代理状态、出站模式、策略组、出口 IP 纯净度与服务连通性</p>
+          <p class="page-desc">
+            Mihomo {coreVer} · {st.running ? `PID ${st.pid ?? '—'} · 已运行 ${formatDuration(st.uptime)}` : '代理已停止'}
+          </p>
         </div>
-        <div class="row" style={{ gap: '12px' }}>
+        <div class="row service-actions">
           <label class="switch" title="路由器重启后自动启动 Nikki">
             <input
               type="checkbox"
@@ -318,30 +333,15 @@ export function OverviewPage(props: {
           >
             重载配置
           </button>
-          <button
-            type="button"
-            class="btn"
-            onClick={() => props.onServiceAction('restart')}
-            disabled={props.busyAction}
-          >
-            重启 Nikki
-          </button>
-          <button
-            type="button"
-            class={`btn ${st.running ? 'btn-danger' : 'btn-primary'}`}
-            disabled={props.busyAction}
-            onClick={() => props.onToggleService(!st.running)}
-          >
-            {props.busyAction ? (
-              <>
-                <span class="spinner" /> 处理中...
-              </>
-            ) : st.running ? (
-              '停止代理'
-            ) : (
-              '启动代理'
-            )}
-          </button>
+          {st.running ? (
+            <button type="button" class="btn" onClick={() => props.onServiceAction('restart')} disabled={props.busyAction}>
+              <IconRefresh /> 重启 Nikki
+            </button>
+          ) : (
+            <button type="button" class="btn btn-primary" disabled={props.busyAction} onClick={() => props.onToggleService(true)}>
+              <IconPower /> 启动代理
+            </button>
+          )}
         </div>
       </div>
 
@@ -399,80 +399,78 @@ export function OverviewPage(props: {
         </div>
       )}
 
-      {/* Top 4 KPI Metric Cards */}
-      <div class="grid-4">
-        <div class="card">
-          <div class="metric-label">服务状态</div>
-          <div class="metric-value" style={{ color: st.running ? 'var(--success)' : 'var(--text-muted)' }}>
-            {st.running ? '运行中' : '已停止'}
-          </div>
-          <div class="metric-sub mono">
-            {st.running ? `PID ${st.pid ?? '—'} · ${formatDuration(st.uptime)}` : '代理未接管网络'}
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="metric-label">实时下行 / 上行</div>
-          <div class="metric-value mono" style={{ fontSize: '24px' }}>
-            {st.running ? formatBytes(downRate, true) : '—'}
-          </div>
-          <div class="metric-sub mono">
-            {st.running ? `上行 ${formatBytes(upRate, true)} · 总计 ${formatBytes(metrics?.download_total ?? 0)}` : '启动后显示实时速率'}
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="metric-label">活跃连接 / 内存</div>
-          <div class="metric-value mono">{st.running ? (metrics?.connection_count ?? 0) : '—'}</div>
-          <div class="metric-sub mono">
-            {st.running ? `内存 ${formatBytes(metrics?.memory ?? 0)}` : `模式：${st.core_only ? '仅核心' : '透明代理'}`}
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="metric-label">活动配置与版本</div>
-          <div class="metric-value" style={{ fontSize: '18px', lineHeight: '28px', wordBreak: 'break-all' }}>
-            {profLabel}
-          </div>
-          <div class="metric-sub mono">
-            Mihomo {coreVer} · Dash v{st.dash_version}
-          </div>
-        </div>
-      </div>
-
-      {/* FlClash Quick Row: Outbound Mode + Subscription Quota & Quick Maintenance */}
-      <div class="grid-2" style={{ marginTop: '24px' }}>
-        <section class="card" aria-label="出站模式">
+      <div class="live-grid">
+        <section class="card traffic-card">
           <div class="card-header">
-            <h2 class="card-title">出站模式</h2>
-            <span class="badge badge-accent">
-              当前：{MODE_OPTIONS.find((m) => m.id === st.mode)?.title || st.mode}
-            </span>
+            <h2 class="card-title"><IconActivity />实时流量</h2>
+            <button type="button" class="btn btn-ghost" onClick={() => props.onNavigate('connections')}>
+              连接详情 <IconChevronRight />
+            </button>
+          </div>
+          <div class="traffic-stats">
+            <div>
+              <span class="traffic-down">↓ 下载速率</span>
+              <strong>{live && latest ? formatBytes(latest.down, true) : '—'}</strong>
+            </div>
+            <div>
+              <span class="traffic-up">↑ 上传速率</span>
+              <strong>{live && latest ? formatBytes(latest.up, true) : '—'}</strong>
+            </div>
+            <div>
+              <span>活跃连接</span>
+              <strong>{live ? live.connection_count : '—'}</strong>
+            </div>
+            <div>
+              <span>内存占用</span>
+              <strong>{live ? formatBytes(live.memory) : '—'}</strong>
+            </div>
+          </div>
+          <TrafficChart samples={samples} message={chartMessage} />
+          {metricsErr && st.running ? (
+            <div class="traffic-warning" role="status">指标拉取异常：{metricsErr}</div>
+          ) : live && (
+            <div class="traffic-totals">
+              <span>累计下载 {formatBytes(live.download_total)}</span>
+              <span>累计上传 {formatBytes(live.upload_total)}</span>
+            </div>
+          )}
+        </section>
+
+        <section class="card mode-card" aria-label="出站模式">
+          <div class="card-header">
+            <h2 class="card-title"><IconSliders />出站模式</h2>
           </div>
           <div class="mode-grid" role="group" aria-label="选择出站模式">
             {MODE_OPTIONS.map((m) => {
               const active = st.mode === m.id;
+              const Icon = m.icon;
               return (
                 <button
                   key={m.id}
                   type="button"
                   class={`mode-option ${active ? 'active' : ''}`}
                   aria-pressed={active}
-                  disabled={!st.running || props.busyAction}
-                  onClick={() => props.onModeChange(m.id)}
+                  disabled={!st.running || !st.controller.reachable || props.busyAction}
+                  onClick={() => !active && props.onModeChange(m.id)}
                 >
-                  <span class="mode-option-title">{m.title}</span>
-                  <span class="mode-option-desc">{m.desc}</span>
+                  <Icon />
+                  <span>
+                    <span class="mode-option-title">{m.title}</span>
+                    <span class="mode-option-desc">{m.desc}</span>
+                  </span>
+                  <span class="mode-indicator">{active && <IconCheck />}</span>
                 </button>
               );
             })}
           </div>
         </section>
+      </div>
 
+      <div class="grid-2">
         <section class="card" aria-label="当前订阅与快捷维护">
           <div class="card-header">
             <div class="row" style={{ gap: '8px' }}>
-              <h2 class="card-title">{activeSub ? activeSub.name : '当前配置与快捷维护'}</h2>
+              <h2 class="card-title">{activeSub ? activeSub.name : '当前配置'}</h2>
               {subExpireCountdown && <span class={`badge ${subExpireCountdown.badgeClass}`}>{subExpireCountdown.text}</span>}
             </div>
             <div class="row" style={{ gap: '8px' }}>
@@ -522,7 +520,7 @@ export function OverviewPage(props: {
             </div>
           ) : (
             <div style={{ fontSize: '14px', lineHeight: '22px', color: 'var(--text-muted)' }}>
-              当前使用配置：<span style={{ color: 'var(--text)', fontWeight: 500 }}>{profLabel}</span>
+              当前使用配置：<span style={{ color: 'var(--text)', fontWeight: 500, overflowWrap: 'anywhere' }}>{profLabel}</span>
             </div>
           )}
 
@@ -538,7 +536,7 @@ export function OverviewPage(props: {
             <button
               type="button"
               class="btn btn-sm"
-              disabled={!st.running || flushingFakeIp}
+              disabled={!st.running || !st.controller.reachable || props.busyAction || flushingFakeIp}
               onClick={() => void handleFlushFakeIp()}
             >
               {flushingFakeIp ? (
@@ -549,26 +547,64 @@ export function OverviewPage(props: {
                 '清空 Fake-IP 缓存'
               )}
             </button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              disabled={!st.running}
-              onClick={() => props.onNavigate('connections')}
-            >
-              活跃连接 ({st.running ? (metrics?.connection_count ?? 0) : 0})
-            </button>
             <button type="button" class="btn btn-sm btn-ghost" onClick={() => props.onNavigate('proxies')}>
               选择节点
             </button>
           </div>
         </section>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><IconShield />健康摘要</h2>
+            <div class="row">
+              <button type="button" class="btn btn-ghost" onClick={() => props.onNavigate('settings')}>
+                设置
+              </button>
+              <button type="button" class="btn btn-ghost" onClick={() => props.onNavigate('logs')}>
+                日志与诊断
+              </button>
+            </div>
+          </div>
+          <dl class="kv-grid health-grid">
+            <dt class="kv-key">外部控制器</dt>
+            <dd class="kv-val row-between">
+              <span class="mono">{st.controller.listen_addr || '—'}</span>
+              <span class={`badge ${st.health.controller_ok ? 'badge-green' : st.running ? 'badge-red' : ''}`}>
+                {st.health.controller_ok ? '正常' : '离线'}
+              </span>
+            </dd>
+
+            <dt class="kv-key">透明代理劫持</dt>
+            <dd class="kv-val row-between">
+              <span class="mono">
+                {st.tcp_mode || '—'} / {st.udp_mode || '—'}
+              </span>
+              <span class={`badge ${st.health.nft_hijack_ok ? 'badge-green' : st.core_only ? 'badge-amber' : st.running ? 'badge-red' : ''}`}>
+                {st.health.nft_hijack_ok ? '已生效' : st.core_only ? '仅核心模式' : '未加载'}
+              </span>
+            </dd>
+
+            <dt class="kv-key">TUN 虚拟网卡</dt>
+            <dd class="kv-val row-between">
+              <span>{st.health.tun_up ? '已启动' : '未启用'}</span>
+              <span class={`badge ${st.health.tun_up ? 'badge-green' : ''}`}>
+                {st.health.tun_up ? 'UP' : 'DOWN'}
+              </span>
+            </dd>
+
+            <dt class="kv-key">DNS / 运行模式</dt>
+            <dd class="kv-val row">
+              <span class="badge badge-accent">{st.dns_mode || '未覆盖'}</span>
+              <span class="badge">{st.mode}</span>
+            </dd>
+          </dl>
+        </div>
       </div>
 
       {/* Strategy Groups Quick Entry (profile order + live delay + direct group jump) */}
-      <section class="card" style={{ marginTop: '24px' }} aria-label="常用策略组快捷入口">
+      <section class="card" aria-label="常用策略组快捷入口">
         <div class="card-header">
           <div class="row" style={{ gap: '8px' }}>
-            <h2 class="card-title">常用策略组快捷入口</h2>
+            <h2 class="card-title">常用策略组</h2>
             {st.running && (metrics?.groups?.length ?? 0) > 0 && (
               <span class="badge mono">{metrics!.groups.length} 组</span>
             )}
@@ -589,13 +625,15 @@ export function OverviewPage(props: {
             >
               配置与订阅
             </a>{' '}
-            确认配置后，点击右上角「启动代理」。
+            确认配置后，点击「启动代理」。
           </p>
-        ) : (metrics?.groups?.length ?? 0) === 0 ? (
+        ) : !metrics ? (
+          <div role="status">{metricsErr ? '策略组暂时不可用' : '正在获取策略组…'}</div>
+        ) : (metrics.groups?.length ?? 0) === 0 ? (
           <p style={{ margin: 0, fontSize: '16px', lineHeight: '26px', color: 'var(--text-muted)' }}>当前没有可用的策略组</p>
         ) : (
           <div class="node-grid">
-            {metrics!.groups.map((g) => {
+            {metrics.groups.map((g) => {
               const hasDelay = typeof g.now_delay === 'number';
               const delayBadgeCls = hasDelay ? delayColorClass(g.now_delay ?? 0) : '';
               const delayLabel = hasDelay ? ((g.now_delay ?? 0) > 0 ? `${g.now_delay} ms` : '超时') : null;
@@ -643,7 +681,7 @@ export function OverviewPage(props: {
       </section>
 
       {/* Exit IP, Fraud Score, ISP Type & Common Services Connectivity */}
-      <section class="card" style={{ marginTop: '24px' }} aria-label="出口 IP 与网络质量">
+      <section class="card" aria-label="出口 IP 与网络质量">
         <div class="card-header">
           <div class="row" style={{ gap: '12px' }}>
             <h2 class="card-title">出口 IP 与纯净度检测</h2>
@@ -792,7 +830,7 @@ export function OverviewPage(props: {
                       >
                         <div
                           class={`progress-fill ${riskFillClass(ov.risk_level)}`}
-                          style={{ width: `${Math.max(4, Math.min(100, ov.fraud_score))}%` }}
+                          style={{ width: `${Math.max(0, Math.min(100, ov.fraud_score))}%` }}
                         />
                       </div>
                     </div>
@@ -811,7 +849,7 @@ export function OverviewPage(props: {
       </section>
 
       {/* Common Services Connectivity */}
-      <section class="card" style={{ marginTop: '24px' }} aria-label="常见服务连通性">
+      <section class="card" aria-label="常见服务连通性">
         <div class="card-header">
           <div class="row" style={{ gap: '12px' }}>
             <h2 class="card-title">常见服务连通性</h2>
@@ -879,72 +917,6 @@ export function OverviewPage(props: {
           </div>
         )}
       </section>
-
-      {/* Traffic Sparkline & Health Summary */}
-      <div class="grid-2" style={{ marginTop: '24px' }}>
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">实时速率趋势</h2>
-            <div class="row">
-              <span class="badge badge-green mono">↓ {formatBytes(downRate, true)}</span>
-              <span class="badge badge-accent mono">↑ {formatBytes(upRate, true)}</span>
-            </div>
-          </div>
-          <TrafficChart up={upHist} down={downHist} />
-          {metricsErr && st.running && (
-            <div style={{ marginTop: '12px', fontSize: '14px', color: 'var(--warning)' }}>
-              指标拉取异常：{metricsErr}
-            </div>
-          )}
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">健康摘要</h2>
-            <div class="row">
-              <button type="button" class="btn btn-ghost" onClick={() => props.onNavigate('settings')}>
-                设置
-              </button>
-              <button type="button" class="btn btn-ghost" onClick={() => props.onNavigate('logs')}>
-                日志与诊断
-              </button>
-            </div>
-          </div>
-          <dl class="kv-grid" style={{ gridTemplateColumns: '148px minmax(0, 1fr)' }}>
-            <dt class="kv-key">外部控制器</dt>
-            <dd class="kv-val row-between">
-              <span class="mono">{st.controller.listen_addr || '—'}</span>
-              <span class={`badge ${st.health.controller_ok ? 'badge-green' : 'badge-red'}`}>
-                {st.health.controller_ok ? '正常' : '离线'}
-              </span>
-            </dd>
-
-            <dt class="kv-key">透明代理劫持</dt>
-            <dd class="kv-val row-between">
-              <span class="mono">
-                {st.tcp_mode || '—'} / {st.udp_mode || '—'}
-              </span>
-              <span class={`badge ${st.health.nft_hijack_ok ? 'badge-green' : st.core_only ? 'badge-amber' : 'badge-red'}`}>
-                {st.health.nft_hijack_ok ? '已生效' : st.core_only ? '仅核心模式' : '未加载'}
-              </span>
-            </dd>
-
-            <dt class="kv-key">TUN 虚拟网卡</dt>
-            <dd class="kv-val row-between">
-              <span>{st.health.tun_up ? '已启动' : '未启用'}</span>
-              <span class={`badge ${st.health.tun_up ? 'badge-green' : ''}`}>
-                {st.health.tun_up ? 'UP' : 'DOWN'}
-              </span>
-            </dd>
-
-            <dt class="kv-key">DNS / 运行模式</dt>
-            <dd class="kv-val row">
-              <span class="badge badge-accent">{st.dns_mode || '未覆盖'}</span>
-              <span class="badge">{st.mode}</span>
-            </dd>
-          </dl>
-        </div>
-      </div>
 
       <ConfirmModal
         open={fixModal}

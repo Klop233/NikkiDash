@@ -13,7 +13,7 @@
 - **独立端口、零常驻重后端**：独立 `uhttpd` 实例（默认仅 LAN `:18080`）+ `rpcd/ucode` 后端，路由器运行时零 Node.js / Go / Python 依赖，**不依赖 `luci-app-nikki`**。
 - **FlClash 级日常体验**：总览实时流量与速率图、出站模式、当前订阅配额、出口 IP 纯净度/欺诈分与常见服务连通性检测；节点页支持双视图切换、隐藏信息节点、一键定位、嵌套策略组直达与切换自动断开旧连接；连接表支持设备/直连/代理快捷筛选与分页。
 - **完整覆盖 Nikki UCI**：通过版本化 Schema 完整管理基本、procd/core、透明代理、TUN、DNS/Hosts、Sniffer、LAN/路由器访问控制、路由标记与日志策略；自动保留未识别 UCI 字段；复杂配置支持前端+服务端双重校验的高级 YAML 编辑与历史备份恢复。
-- **事务安全与严谨安全边界**：写锁 + `revision` 乐观并发检测 + 自动备份 + `yq`/`mihomo -t` 校验 + 失败回滚；SID 仅驻留内存/受控会话、无 Cookie/CORS、严禁 `no_ubusauth`；支持 `LAN 认证` / `LAN 受限免密` / `WAN HTTPS` 三模式互斥；Mihomo 控制器仅后端回环白名单访问。
+- **事务安全与严谨安全边界**：写锁 + `revision` 乐观并发检测 + 自动备份 + `yq`/`mihomo -t` 校验 + 失败回滚；SID 仅驻留内存/受控会话、无 Cookie/CORS、严禁 `no_ubusauth`；支持 `LAN 认证` / `LAN 受限免密` / `LAN 免鉴权` / `WAN HTTPS` 四模式互斥；Mihomo 控制器仅后端回环白名单访问。
 
 ## 快速安装
 

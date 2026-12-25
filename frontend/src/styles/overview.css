@@ -1,0 +1,156 @@
+.overview .page-header { align-items: center; }
+.overview .page-desc { margin-top: 4px; }
+.service-actions .switch { margin-right: 8px; }
+.service-actions svg, .overview .btn svg { width: 16px; height: 16px; }
+.overview > .grid-2, .overview > .card { margin-top: 20px; }
+.overview .card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.overview .card-title svg { color: var(--accent-text); }
+.overview .health-grid { grid-template-columns: 104px minmax(0, 1fr); }
+.live-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+  gap: 16px;
+}
+
+.traffic-card, .mode-card {
+  display: flex;
+  flex-direction: column;
+  padding-block: 20px;
+}
+
+.traffic-stats {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr .85fr 1fr;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.traffic-stats strong {
+  display: block;
+  font-size: clamp(17px, 1.5vw, 22px);
+  line-height: 30px;
+  color: var(--text);
+  margin-top: 2px;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.traffic-down { color: var(--accent-text); }
+.traffic-up { color: #008877; }
+[data-theme="dark"] .traffic-up { color: #44d8bc; }
+.traffic-stats span { font-weight: 600; }
+
+.traffic-chart {
+  position: relative;
+  margin-block: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 146px;
+  flex: 1;
+}
+
+.traffic-chart svg {
+  display: block;
+  width: 100%;
+  height: 124px;
+}
+
+.traffic-message {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--bg-surface);
+  padding: 4px 12px;
+  width: fit-content;
+  height: fit-content;
+  font-size: 14px;
+}
+
+.traffic-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-warning { color: var(--warning); overflow-wrap: anywhere; }
+
+.mode-grid {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 10px;
+  flex: 1;
+}
+
+.mode-card .card-header { min-height: var(--control-height); }
+
+.mode-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.mode-option:hover:not(:disabled, .active) { background: var(--bg-hover); }
+.mode-option:disabled { opacity: .65; cursor: not-allowed; }
+.mode-option-title { display: block; font-weight: 600; color: var(--text); }
+.mode-option-desc { display: block; font-size: 13px; }
+.mode-indicator {
+  margin-left: auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+}
+.mode-option.active { border-color: var(--accent); background: var(--accent-subtle); }
+.mode-option.active .mode-option-title, .mode-option.active > svg { color: var(--accent-text); }
+.mode-option.active .mode-indicator { background: var(--accent); border-color: var(--accent); }
+.mode-indicator svg { width: 14px; height: 14px; color: white; stroke-width: 2.5; }
+
+@media (max-width: 1010px) {
+  .live-grid { grid-template-columns: minmax(0, 1fr); }
+  .mode-grid { grid-template-rows: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mode-option { padding: 10px; gap: 8px; }
+  .mode-option > svg { display: none; }
+}
+@media (max-width: 780px) {
+  .overview > .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .overview > .grid-2, .overview > .card { margin-top: 16px; }
+  .service-actions .btn { padding-inline: 10px; }
+  .service-actions .switch { margin-right: 0; }
+  .mode-option { justify-content: center; }
+  .mode-indicator, .mode-option-desc { display: none; }
+  .mode-card .card-header { min-height: 0; }
+}
+
+@media (max-width: 575px) {
+  .traffic-stats { grid-template-columns: repeat(2, 1fr); }
+  .traffic-stats strong { font-size: 20px; }
+  .traffic-totals { gap: 4px 14px; }
+  .mode-option { padding: 10px 2px; }
+  .mode-option > svg { display: block; width: 16px; }
+  .service-actions { justify-content: space-between; width: 100%; }
+  .overview .health-grid { grid-template-columns: 90px minmax(0, 1fr); }
+}
+@media (max-width: 370px) {
+  .mode-option > svg, .service-actions svg { display: none; }
+}

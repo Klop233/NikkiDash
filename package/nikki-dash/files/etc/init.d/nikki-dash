@@ -25,6 +25,9 @@ clear_err() {
 
 sync_guest_account() {
 	local access_mode="$1"
+	local changed=0
+	local revoke_scope=""
+
 	if [ "$access_mode" = "lan_guest" ]; then
 		if ! uci -q get rpcd.nikki_dash_guest >/dev/null 2>&1; then
 			local empty_hash
@@ -36,15 +39,47 @@ sync_guest_account() {
 			uci -q delete rpcd.nikki_dash_guest.write 2>/dev/null || true
 			uci -q add_list rpcd.nikki_dash_guest.read='nikki-dash-guest'
 			uci -q add_list rpcd.nikki_dash_guest.write='nikki-dash-guest'
-			uci -q commit rpcd
-			/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+			changed=1
 		fi
 	else
 		if uci -q get rpcd.nikki_dash_guest >/dev/null 2>&1; then
 			uci -q delete rpcd.nikki_dash_guest
-			uci -q commit rpcd
-			/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+			changed=1
+			revoke_scope="guest"
 		fi
+	fi
+
+	if [ "$access_mode" = "lan_noauth" ]; then
+		if ! uci -q get rpcd.nikki_dash_noauth >/dev/null 2>&1; then
+			local empty_hash
+			empty_hash="$("$UHTTPD_BIN" -m '')"
+			uci -q set rpcd.nikki_dash_noauth=login
+			uci -q set rpcd.nikki_dash_noauth.username='nikki-dash-noauth'
+			uci -q set rpcd.nikki_dash_noauth.password="$empty_hash"
+			uci -q delete rpcd.nikki_dash_noauth.read 2>/dev/null || true
+			uci -q delete rpcd.nikki_dash_noauth.write 2>/dev/null || true
+			uci -q add_list rpcd.nikki_dash_noauth.read='nikki-dash'
+			uci -q add_list rpcd.nikki_dash_noauth.write='nikki-dash'
+			changed=1
+		fi
+	else
+		if uci -q get rpcd.nikki_dash_noauth >/dev/null 2>&1; then
+			uci -q delete rpcd.nikki_dash_noauth
+			changed=1
+			if [ "$revoke_scope" = "guest" ]; then
+				revoke_scope="all"
+			else
+				revoke_scope="noauth"
+			fi
+		fi
+	fi
+
+	if [ "$changed" = "1" ]; then
+		uci -q commit rpcd
+		/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+	fi
+	if [ -n "$revoke_scope" ] && [ -f "/usr/libexec/nikki-dash/revoke_guest.uc" ]; then
+		ucode -S /usr/libexec/nikki-dash/revoke_guest.uc "$revoke_scope" >/dev/null 2>&1 || true
 	fi
 }
 
@@ -92,14 +127,14 @@ start_service() {
 
 	# Validate access mode
 	case "$access_mode" in
-		lan_auth|lan_guest|wan_https) ;;
+		lan_auth|lan_guest|lan_noauth|wan_https) ;;
 		*)
 			log_err "Invalid access_mode: $access_mode (falling back refused)"
 			return 1
 			;;
 	esac
 
-	# Always enforce mutual exclusion: non-lan_guest modes revoke guest login
+	# Always enforce mutual exclusion: inactive passwordless accounts are deleted and revoked
 	sync_guest_account "$access_mode"
 
 	local listen_http_addrs=""

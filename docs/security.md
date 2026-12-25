@@ -14,13 +14,14 @@
 - 通过 `-H /usr/share/nikki-dash/headers.json` 下发安全响应头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 与严格的 `Content-Security-Policy`（`script-src 'self'`，零外链脚本）。
 - 所有日志、YAML 内容与节点名称均以纯文本节点渲染，免疫 XSS。
 
-## 3. 三种访问模式与互斥规则
+## 3. 四种访问模式与互斥规则
 
-| 模式 | 监听范围 | 认证要求 | 免登录账号 `rpcd.nikki_dash_guest` |
+| 模式 | 监听范围 | 认证要求 | 免密账号 (`rpcd.nikki_dash_guest` / `rpcd.nikki_dash_noauth`) |
 | --- | --- | --- | --- |
-| `lan_auth`（默认） | 仅解析出的 LAN IP + loopback | 路由器账号登录 | 删除并撤销所有访客会话 |
-| `lan_guest` | 仅解析出的 LAN IP + loopback | 自动登录受限 `nikki-dash-guest`（使用 `uhttpd -m ''` 生成的空密码哈希，绝不使用固定 root 密码或 `no_ubusauth`） | 启用，仅授权 `nikki-dash-guest` ACL（无 `set_access`，无通用 `uci`/`file`/`exec`） |
-| `wan_https` | `0.0.0.0:<https_port>` 与 `[::]:<https_port>`（仅 HTTPS） | 强制路由器账号登录 + 显式确认风险 + 有效证书 | 强制删除并立即销毁所有访客会话 |
+| `lan_auth`（默认） | 仅解析出的 LAN IP + loopback | 路由器账号登录 | 删除并撤销所有免密会话 |
+| `lan_guest` | 仅解析出的 LAN IP + loopback | 自动登录受限 `nikki-dash-guest`（使用 `uhttpd -m ''` 生成的空密码哈希，绝不使用固定 root 密码或 `no_ubusauth`）并支持无感续期 | 仅启用 `nikki_dash_guest`（授权 `nikki-dash-guest` ACL：无 `set_access` / `install_core` / `remove_luci_nikki`，无通用 `uci`/`file`/`exec`） |
+| `lan_noauth` | 仅解析出的 LAN IP + loopback | 自动登录 `nikki-dash-noauth`（同样使用 `uhttpd -m ''` 空密码哈希，绝不启用 `no_ubusauth`）并支持无感续期 | 仅启用 `nikki_dash_noauth`（授权 `nikki-dash` 完整面板 ACL：含面板设置与核心管理，但**绝不**授权通用 `uci`/`file`/`exec`/`system`） |
+| `wan_https` | `0.0.0.0:<https_port>` 与 `[::]:<https_port>`（仅 HTTPS） | 强制路由器账号登录 + 显式确认风险 + 有效证书 | 强制删除并立即销毁所有免密会话 |
 
 - NikkiDash **绝不自动修改防火墙放行 WAN 端口**、不配置 UPnP/NAT/DDNS。如需外网访问，建议优先使用 WireGuard / Tailscale，或在 OpenWrt 防火墙中手动配置受控规则。
 

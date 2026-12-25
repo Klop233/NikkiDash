@@ -466,6 +466,33 @@ echo "$G_AFTER" | grep -q '"code":-32002' || fail "Revoked guest SID still worke
 G_RELOGIN="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/session -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":26,"method":"login","params":{"username":"nikki-dash-guest","password":""}}')"
 echo "$G_RELOGIN" | grep -q '"error"' || fail "Guest relogin after revocation must fail! Got: $G_RELOGIN"
 
+# Verify LAN full-panel no-auth mode (nikki-dash ACL only, never generic uci/file, instant revocation)
+NOAUTH_SET="$(rpc_call nikki-dash set_access '{"access_mode":"lan_noauth","http_port":18080}')"
+echo "$NOAUTH_SET" | grep -q '"lan_noauth_active":true' || fail "Enabling lan_noauth failed: $NOAUTH_SET"
+
+NOAUTH_LOGIN="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/session -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":27,"method":"login","params":{"username":"nikki-dash-noauth","password":""}}')"
+NSID="$(printf '%s' "$NOAUTH_LOGIN" | jsonfilter -e '@.result.ubus_rpc_session' 2>/dev/null || true)"
+[ -n "$NSID" ] || fail "No-auth login failed: $NOAUTH_LOGIN"
+
+N_ACCESS="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/nikki-dash -H 'Content-Type: application/json' -H "Authorization: Bearer $NSID" -d '{"jsonrpc":"2.0","id":28,"method":"get_access","params":{}}')"
+echo "$N_ACCESS" | grep -q '"lan_noauth_active":true' || fail "No-auth get_access failed: $N_ACCESS"
+
+N_UCI="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/uci -H 'Content-Type: application/json' -H "Authorization: Bearer $NSID" -d '{"jsonrpc":"2.0","id":29,"method":"get","params":{"config":"nikki"}}')"
+echo "$N_UCI" | grep -q '"code":-32002\|"code":-32000' || fail "No-auth generic uci must be DENIED! Got: $N_UCI"
+
+N_FILE="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/file -H 'Content-Type: application/json' -H "Authorization: Bearer $NSID" -d '{"jsonrpc":"2.0","id":30,"method":"read","params":{"path":"/etc/shadow"}}')"
+echo "$N_FILE" | grep -q '"code":-32002\|"code":-32000' || fail "No-auth generic file.read must be DENIED! Got: $N_FILE"
+
+N_REV="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/nikki-dash -H 'Content-Type: application/json' -H "Authorization: Bearer $NSID" -d '{"jsonrpc":"2.0","id":31,"method":"set_access","params":{"access_mode":"lan_auth","http_port":18080}}')"
+echo "$N_REV" | grep -q '"ok":true' || fail "No-auth set_access back to lan_auth failed: $N_REV"
+sleep 1
+
+N_AFTER="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/nikki-dash -H 'Content-Type: application/json' -H "Authorization: Bearer $NSID" -d '{"jsonrpc":"2.0","id":32,"method":"get_status","params":{}}')"
+echo "$N_AFTER" | grep -q '"code":-32002' || fail "Revoked no-auth SID still worked! Got: $N_AFTER"
+
+N_RELOGIN="$(curl -fsS -X POST http://127.0.0.1:18080/ubus/call/session -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":33,"method":"login","params":{"username":"nikki-dash-noauth","password":""}}')"
+echo "$N_RELOGIN" | grep -q '"error"' || fail "No-auth relogin after revocation must fail! Got: $N_RELOGIN"
+
 # Verify self-signed cert generation + WAN HTTPS config succeeds ONLY when risk confirmed
 WAN_OK="$(rpc_call nikki-dash set_access '{"access_mode":"wan_https","https_port":18443,"confirm_wan_risk":true,"generate_self_signed":true}')"
 echo "$WAN_OK" | grep -q '"next_scheme":"https"' || fail "WAN HTTPS with risk confirmed + self-signed cert failed: $WAN_OK"

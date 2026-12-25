@@ -9,13 +9,13 @@
 | ACL 组 | 授予对象 | 允许方法 |
 | --- | --- | --- |
 | `unauthenticated` | 默认未登录会话 | 仅 `nikki-dash.auth_info`（以及 rpcd 内置 `session.login` / `session.access`） |
-| `nikki-dash` | 路由器认证用户（如 `root`） | 全部 `nikki-dash` 读写方法 + `session.access/destroy` |
-| `nikki-dash-guest` | 仅 LAN 免登录专用账号 `nikki-dash-guest` | 除 `set_access` 外的 `nikki-dash` 方法；**严禁**授予 `uci`/`file`/`exec`/`rc`/`service`/`system`/`luci.*` |
+| `nikki-dash` | 路由器认证用户（如 `root`）及 `lan_noauth` 模式下的 `nikki-dash-noauth` | 全部 `nikki-dash` 读写方法 + `session.access/destroy`；**严禁**授予 `uci`/`file`/`exec`/`rc`/`service`/`system`/`luci.*` |
+| `nikki-dash-guest` | 仅 LAN 受限免登录专用账号 `nikki-dash-guest` | 除 `set_access` / `install_core` / `remove_luci_nikki` 外的 `nikki-dash` 方法；**严禁**授予 `uci`/`file`/`exec`/`rc`/`service`/`system`/`luci.*` |
 
 ## 2. 方法清单
 
 ### 元数据与状态
-- `auth_info()`: 返回 `{ version, title, access_mode, lan_guest_enabled, default_theme, default_lang, wan_warning }`。
+- `auth_info()`: 返回 `{ version, title, access_mode, lan_guest_enabled, lan_noauth_enabled, default_theme, default_lang, session_timeout, wan_warning }`。
 - `capabilities()`: 返回系统依赖、版本、代理冲突列表（如 OpenClash/PassWall）、调用者身份与特性标志。
 - `get_status()`: 返回 Nikki 运行状态、PID、运行时间、活动配置、健康摘要、控制器暴露状态（不含 secret）与进行中任务。
 - `get_overview_metrics()`: 经回环白名单读取 Mihomo `/configs`、`/connections`、`/proxies` 汇总指标。
@@ -48,7 +48,7 @@
 - `get_profiles()` / `import_profile` / `delete_profile` / `save_subscription` / `delete_subscription` / `switch_profile`
 - `fix_controller_bind({ bind_addr, clear_tls_wildcard?, apply? })`
 - `get_logs({ source: 'app'|'core', tail_lines?, max_bytes? })` / `clear_logs({ source })` / `get_diagnostics()`
-- `get_access()` / `set_access(...)`（仅管理员可调用）
+- `get_access()` / `set_access(...)`（需 `nikki-dash` ACL：`root` 或 `lan_noauth` 会话，禁止 `lan_guest` 与未认证会话）
 
 ## 3. 标准错误码
 `LOCKED`, `REVISION_CONFLICT`, `VALIDATION_FAILED`, `YAML_SYNTAX_ERROR`, `YAML_SEMANTIC_ERROR`, `INVALID_FILENAME`, `SYMLINK_REJECTED`, `READ_ONLY`, `ACTIVE_PROFILE_PROTECTED`, `CONTROLLER_UNCONFIGURED`, `CONTROLLER_UNREACHABLE`, `CONTROLLER_TIMEOUT`, `CONTROLLER_AUTH_FAILED`, `WAN_CONFIRM_REQUIRED`, `SSL_UNAVAILABLE`, `CERT_MISSING`, `PORT_CONFLICT`, `FORBIDDEN`。

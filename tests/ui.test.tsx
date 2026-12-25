@@ -6,6 +6,7 @@ import { LogsDiagnosticsPage } from '../frontend/src/pages/LogsDiagnosticsPage';
 import { YamlEditorPage } from '../frontend/src/pages/YamlEditorPage';
 import { ProxiesPage } from '../frontend/src/pages/ProxiesPage';
 import { OverviewPage } from '../frontend/src/pages/OverviewPage';
+import { PanelSettingsPage } from '../frontend/src/pages/PanelSettingsPage';
 import { nikkiApi } from '../frontend/src/api/nikki';
 
 describe('NikkiDash UI components & XSS safety', () => {
@@ -366,5 +367,94 @@ describe('NikkiDash UI components & XSS safety', () => {
     expect(await findByText('极低风险')).toBeTruthy();
     expect(await findByText('Google')).toBeTruthy();
     expect(await findByText('188 ms')).toBeTruthy();
+  });
+
+  it('renders no-auth direct entry button on LoginPage and full editable controls in PanelSettingsPage', async () => {
+    const onNoAuthLogin = vi.fn().mockResolvedValue(undefined);
+    const { getByText: getLoginText } = render(
+      <LoginPage
+        authInfo={{
+          version: '0.9.0',
+          title: 'NikkiDash',
+          access_mode: 'lan_noauth',
+          lan_guest_enabled: false,
+          lan_noauth_enabled: true,
+          default_theme: 'system',
+          default_lang: 'zh-CN',
+          wan_warning: false
+        }}
+        expiredNotice={false}
+        onLogin={vi.fn()}
+        onGuestLogin={vi.fn()}
+        onNoAuthLogin={onNoAuthLogin}
+      />
+    );
+
+    fireEvent.click(getLoginText('免鉴权直接进入面板'));
+    expect(onNoAuthLogin).toHaveBeenCalledTimes(1);
+
+    vi.spyOn(nikkiApi, 'getAccess').mockResolvedValue({
+      ok: true,
+      access: {
+        version: '0.9.0',
+        enabled: true,
+        access_mode: 'lan_noauth',
+        http_port: 18080,
+        https_port: 18443,
+        listen_interfaces: ['lan'],
+        cert: '/etc/nikki-dash/server.crt',
+        key: '/etc/nikki-dash/server.key',
+        cert_exists: false,
+        key_exists: false,
+        ssl_supported: true,
+        can_generate_cert: true,
+        session_timeout: 3600,
+        wan_risk_acknowledged: false,
+        lan_guest_active: false,
+        lan_noauth_active: true,
+        effective_listen_addrs: ['192.168.1.1:18080', '127.0.0.1:18080'],
+        theme: 'system',
+        lang: 'zh-CN',
+        last_service_error: '',
+        security_notes: {
+          ubus_admin_boundary: '',
+          wan_firewall_manual: '',
+          recovery_cli: 'uci set nikki_dash.main.access_mode=lan_auth'
+        }
+      }
+    });
+    const setAccessSpy = vi.spyOn(nikkiApi, 'setAccess').mockResolvedValue({
+      ok: true,
+      access: {} as never,
+      restarting: false,
+      next_scheme: 'http',
+      next_port: 18080
+    });
+
+    const { findByText, getByText } = render(
+      <PanelSettingsPage
+        session={{
+          sid: '44444444444444444444444444444444',
+          username: 'nikki-dash-noauth',
+          isGuest: false,
+          isNoAuth: true,
+          isAdmin: true,
+          expiresAt: Date.now() + 3600_000
+        }}
+        theme="system"
+        lang="zh-CN"
+        onThemeChange={vi.fn()}
+        onLangChange={vi.fn()}
+        onSwitchToAdminLogin={vi.fn()}
+        notify={vi.fn()}
+      />
+    );
+
+    expect(await findByText('仅 LAN 免鉴权模式（完整面板权限）')).toBeTruthy();
+    expect(getByText(/免鉴权模式安全边界/)).toBeTruthy();
+    const saveBtn = getByText('保存并应用面板设置') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+    fireEvent.click(saveBtn);
+    await waitFor(() => expect(setAccessSpy).toHaveBeenCalledWith(expect.objectContaining({ access_mode: 'lan_noauth' })));
   });
 });

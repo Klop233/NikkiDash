@@ -40,9 +40,25 @@ describe('Static security invariants for OpenWrt package', () => {
     expect(initScript).not.toMatch(/procd_append_param command.*\s-a(\s|$)/);
     expect(initScript).not.toMatch(/procd_append_param command.*\s-X(\s|$)/);
     expect(initScript).toContain('-S -D');
+    expect(initScript).toContain('lan_auth|lan_guest|lan_noauth|wan_https');
+    expect(initScript).toContain("rpcd.nikki_dash_noauth.read='nikki-dash'");
+    expect(initScript).toContain("rpcd.nikki_dash_noauth.write='nikki-dash'");
     expect(defaultCfg).toContain("option access_mode 'lan_auth'");
     expect(defaultCfg).toContain("option http_port '18080'");
     expect(defaultCfg).toContain("option wan_risk_acknowledged '0'");
+  });
+
+  it('lan_noauth uses only nikki-dash ACL, revokes on switch, and cleans up on uninstall', () => {
+    const accessUc = readFileSync(path.join(pkgRoot, 'files/usr/share/nikki-dash/lib/access.uc'), 'utf8');
+    const revokeUc = readFileSync(path.join(pkgRoot, 'files/usr/libexec/nikki-dash/revoke_guest.uc'), 'utf8');
+    const mk = readFileSync(path.join(pkgRoot, 'Makefile'), 'utf8');
+
+    expect(accessUc).toContain("access_mode == 'lan_noauth'");
+    expect(accessUc).toContain("'nikki_dash_noauth'");
+    expect(accessUc).toContain("'nikki-dash-noauth'");
+    expect(accessUc).not.toMatch(/nikki_dash_noauth.*['"]\*['"]/);
+    expect(revokeUc).toContain('nikki-dash-noauth');
+    expect(mk).toContain('rpcd.nikki_dash_noauth');
   });
 
   it('Makefile does not hard-depend on nikki or luci-app-nikki and never modifies /etc/config/nikki in postinst', () => {

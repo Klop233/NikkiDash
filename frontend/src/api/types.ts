@@ -1,4 +1,4 @@
-export type AccessMode = 'lan_auth' | 'lan_guest' | 'wan_https';
+export type AccessMode = 'lan_auth' | 'lan_guest' | 'lan_noauth' | 'wan_https';
 export type ProxyMode = 'rule' | 'global' | 'direct';
 export type ThemeMode = 'system' | 'dark' | 'light';
 export type LangCode = 'zh-CN' | 'en-US';
@@ -8,6 +8,7 @@ export interface AuthInfo {
   title: string;
   access_mode: AccessMode;
   lan_guest_enabled: boolean;
+  lan_noauth_enabled?: boolean;
   default_theme: ThemeMode;
   default_lang: LangCode;
   session_timeout?: number;
@@ -18,6 +19,7 @@ export interface SessionState {
   sid: string;
   username: string;
   isGuest: boolean;
+  isNoAuth?: boolean;
   isAdmin: boolean;
   expiresAt: number;
 }
@@ -378,6 +380,7 @@ export interface AccessConfig {
   session_timeout: number;
   wan_risk_acknowledged: boolean;
   lan_guest_active: boolean;
+  lan_noauth_active?: boolean;
   effective_listen_addrs: string[];
   theme: ThemeMode;
   lang: LangCode;

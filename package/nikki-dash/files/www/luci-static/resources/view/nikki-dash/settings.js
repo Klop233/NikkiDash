@@ -41,6 +41,7 @@ function buildPanelUrl(accessCfg) {
 }
 
 function modeLabel(mode) {
+	if (mode === 'lan_noauth') return '仅局域网（免鉴权）';
 	if (mode === 'lan_guest') return '仅局域网（免密）';
 	if (mode === 'wan_https') return '公网 HTTPS（需登录）';
 	return '仅局域网（需登录）';
@@ -161,6 +162,7 @@ return view.extend({
 		o = s.option(form.ListValue, 'access_mode', '访问模式', '默认仅允许局域网访问并验证路由器账号密码。');
 		o.value('lan_auth', '仅局域网访问（需账号密码登录，推荐）');
 		o.value('lan_guest', '仅局域网免密访问（受限访客权限）');
+		o.value('lan_noauth', '仅局域网免鉴权模式（完整面板权限，不暴露系统接口）');
 		o.value('wan_https', '公网 HTTPS 访问（需证书与登录验证）');
 		o.default = 'lan_auth';
 		o.rmempty = false;
@@ -172,11 +174,13 @@ return view.extend({
 		o.rmempty = false;
 		o.depends('access_mode', 'lan_auth');
 		o.depends('access_mode', 'lan_guest');
+		o.depends('access_mode', 'lan_noauth');
 
 		o = s.option(form.DynamicList, 'listen_interface', '局域网监听接口', '仅绑定这些接口的局域网地址，默认 lan。');
 		o.default = 'lan';
 		o.depends('access_mode', 'lan_auth');
 		o.depends('access_mode', 'lan_guest');
+		o.depends('access_mode', 'lan_noauth');
 		ifaces.forEach(function(iface) {
 			if (iface && iface.interface && iface.interface !== 'loopback') {
 				o.value(iface.interface, iface.interface);

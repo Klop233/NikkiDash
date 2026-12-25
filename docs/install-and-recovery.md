@@ -58,7 +58,7 @@ opkg remove luci-i18n-nikki-zh-cn luci-app-nikki
   ```sh
   opkg remove nikki-dash
   ```
-  卸载时会自动停止 `nikki-dash` 并清理可能启用过的 `rpcd.nikki_dash_guest` 访客账号，**不会**停止或删除 `nikki` 配置。
+  卸载时会自动停止 `nikki-dash` 并清理可能启用过的 `rpcd.nikki_dash_guest` / `rpcd.nikki_dash_noauth` 免密账号，**不会**停止或删除 `nikki` 配置。
 
 ## 4. 端口错误或无法访问时的恢复方法
 
@@ -69,7 +69,9 @@ uci set nikki_dash.main.enabled='1'
 uci set nikki_dash.main.access_mode='lan_auth'
 uci set nikki_dash.main.http_port='18080'
 uci commit nikki_dash
-uci -q delete rpcd.nikki_dash_guest && uci commit rpcd
+uci -q delete rpcd.nikki_dash_guest
+uci -q delete rpcd.nikki_dash_noauth
+uci commit rpcd
 /etc/init.d/rpcd reload
 /etc/init.d/nikki-dash restart
 ```

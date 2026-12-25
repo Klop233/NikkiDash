@@ -36,6 +36,7 @@ export function get_access_config(ubus) {
 	let can_gen_cert = cmd_exists('px5g') || cmd_exists('openssl');
 
 	let rpcd_guest = cursor().get('rpcd', 'nikki_dash_guest') != null;
+	let rpcd_noauth = cursor().get('rpcd', 'nikki_dash_noauth') != null;
 	let lan_addrs = [];
 	let r = exec_argv(['ucode', '-S', NETCHECK, 'resolve_lan', sprintf('%d', http_port)]);
 	if (r.code == 0 && length(trim(r.stdout)) > 0) {
@@ -60,6 +61,7 @@ export function get_access_config(ubus) {
 		session_timeout: session_timeout,
 		wan_risk_acknowledged: wan_risk_acknowledged,
 		lan_guest_active: rpcd_guest && access_mode == 'lan_guest',
+		lan_noauth_active: rpcd_noauth && access_mode == 'lan_noauth',
 		effective_listen_addrs: access_mode == 'wan_https'
 			? [`0.0.0.0:${https_port}`, `[::]:${https_port}`]
 			: lan_addrs,
@@ -74,18 +76,29 @@ export function get_access_config(ubus) {
 	};
 };
 
-export function revoke_guest_sessions(ubus) {
-	// Synchronously remove rpcd guest login section so no new guest logins can succeed
+export function revoke_guest_sessions(ubus, target) {
+	let scope = (target == 'guest' || target == 'noauth') ? target : 'all';
+	// Synchronously remove rpcd passwordless login section(s) so no new logins can succeed
 	let ruci = cursor();
-	if (ruci.get('rpcd', 'nikki_dash_guest') != null) {
+	let changed = false;
+	if ((scope == 'guest' || scope == 'all') && ruci.get('rpcd', 'nikki_dash_guest') != null) {
 		ruci.delete('rpcd', 'nikki_dash_guest');
+		changed = true;
+	}
+	if ((scope == 'noauth' || scope == 'all') && ruci.get('rpcd', 'nikki_dash_noauth') != null) {
+		ruci.delete('rpcd', 'nikki_dash_noauth');
+		changed = true;
+	}
+	if (changed) {
 		ruci.commit('rpcd');
 	}
-	// Destroy active guest sessions in a detached child outside rpcd's single-threaded uloop
-	system([
-		'/bin/sh', '-c',
-		'ucode -S /usr/libexec/nikki-dash/revoke_guest.uc >/dev/null 2>&1 </dev/null &'
-	]);
+	// Destroy active passwordless sessions in a detached child outside rpcd's single-threaded uloop
+	let cmd = (scope == 'guest')
+		? 'ucode -S /usr/libexec/nikki-dash/revoke_guest.uc guest >/dev/null 2>&1 </dev/null &'
+		: (scope == 'noauth')
+			? 'ucode -S /usr/libexec/nikki-dash/revoke_guest.uc noauth >/dev/null 2>&1 </dev/null &'
+			: 'ucode -S /usr/libexec/nikki-dash/revoke_guest.uc all >/dev/null 2>&1 </dev/null &';
+	system(['/bin/sh', '-c', cmd]);
 };
 
 export function generate_self_signed_cert(cert_path, key_path) {
@@ -131,8 +144,8 @@ export function set_access_config(ubus, caller, args) {
 
 	let cur = get_access_config(ubus);
 	let access_mode = args.access_mode ?? cur.access_mode;
-	if (access_mode != 'lan_auth' && access_mode != 'lan_guest' && access_mode != 'wan_https') {
-		return err_res('INVALID_PARAM', 'access_mode must be lan_auth, lan_guest, or wan_https');
+	if (access_mode != 'lan_auth' && access_mode != 'lan_guest' && access_mode != 'lan_noauth' && access_mode != 'wan_https') {
+		return err_res('INVALID_PARAM', 'access_mode must be lan_auth, lan_guest, lan_noauth, or wan_https');
 	}
 
 	let http_port = int(args.http_port ?? cur.http_port);
@@ -202,9 +215,13 @@ export function set_access_config(ubus, caller, args) {
 		}
 	}
 
-	// Mutual exclusion: revoke guest identity BEFORE applying wan_https or lan_auth
-	if (access_mode != 'lan_guest') {
-		revoke_guest_sessions(ubus);
+	// Mutual exclusion: revoke inactive passwordless identity BEFORE applying new mode
+	if (access_mode == 'lan_guest') {
+		revoke_guest_sessions(ubus, 'noauth');
+	} else if (access_mode == 'lan_noauth') {
+		revoke_guest_sessions(ubus, 'guest');
+	} else {
+		revoke_guest_sessions(ubus, 'all');
 	}
 
 	let uci = cursor();
@@ -224,20 +241,23 @@ export function set_access_config(ubus, caller, args) {
 	uci.set('nikki_dash', 'main', 'listen_interface', clean_ifaces);
 	uci.commit('nikki_dash');
 
-	// Configure or remove rpcd guest login
-	if (access_mode == 'lan_guest') {
+	// Configure passwordless rpcd login scoped strictly to nikki-dash ACLs (never uci/file/exec)
+	if (access_mode == 'lan_guest' || access_mode == 'lan_noauth') {
 		let empty_hash = trim(exec_argv(['uhttpd', '-m', '']).stdout);
 		if (length(empty_hash) == 0) {
 			return err_res('GUEST_HASH_FAILED', 'Failed to generate empty-password hash via uhttpd -m');
 		}
 		let ruci = cursor();
-		ruci.set('rpcd', 'nikki_dash_guest', 'login');
-		ruci.set('rpcd', 'nikki_dash_guest', 'username', 'nikki-dash-guest');
-		ruci.set('rpcd', 'nikki_dash_guest', 'password', empty_hash);
-		ruci.delete('rpcd', 'nikki_dash_guest', 'read');
-		ruci.delete('rpcd', 'nikki_dash_guest', 'write');
-		ruci.set('rpcd', 'nikki_dash_guest', 'read', ['nikki-dash-guest']);
-		ruci.set('rpcd', 'nikki_dash_guest', 'write', ['nikki-dash-guest']);
+		let sec = (access_mode == 'lan_noauth') ? 'nikki_dash_noauth' : 'nikki_dash_guest';
+		let uname = (access_mode == 'lan_noauth') ? 'nikki-dash-noauth' : 'nikki-dash-guest';
+		let acl = (access_mode == 'lan_noauth') ? 'nikki-dash' : 'nikki-dash-guest';
+		ruci.set('rpcd', sec, 'login');
+		ruci.set('rpcd', sec, 'username', uname);
+		ruci.set('rpcd', sec, 'password', empty_hash);
+		ruci.delete('rpcd', sec, 'read');
+		ruci.delete('rpcd', sec, 'write');
+		ruci.set('rpcd', sec, 'read', [acl]);
+		ruci.set('rpcd', sec, 'write', [acl]);
 		ruci.commit('rpcd');
 	}
 

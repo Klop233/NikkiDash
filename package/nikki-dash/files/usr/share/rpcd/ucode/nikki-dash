@@ -148,11 +148,13 @@ const methods = {
 			let uci = cursor();
 			let mode = uci.get('nikki_dash', 'main', 'access_mode') ?? 'lan_auth';
 			let rpcd_guest = cursor().get('rpcd', 'nikki_dash_guest') != null;
+			let rpcd_noauth = cursor().get('rpcd', 'nikki_dash_noauth') != null;
 			return {
 				version: DASH_VERSION,
 				title: 'NikkiDash',
 				access_mode: mode,
 				lan_guest_enabled: (mode == 'lan_guest' && rpcd_guest),
+				lan_noauth_enabled: (mode == 'lan_noauth' && rpcd_noauth),
 				default_theme: uci.get('nikki_dash', 'main', 'theme') ?? 'system',
 				default_lang: uci.get('nikki_dash', 'main', 'lang') ?? 'zh-CN',
 				session_timeout: int(uci.get('nikki_dash', 'main', 'session_timeout') ?? '3600'),

@@ -1,0 +1,160 @@
+.entry {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(#d5e7ff, #edf5ff 38%, #fff5e9 70%, #cae2ff);
+}
+
+.entry::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("./horizon.svg") center bottom / max(840px, 100%) auto no-repeat;
+}
+
+[data-theme="dark"] .entry {
+  background: linear-gradient(#0a1429, #213763 55%, #6569a2);
+}
+
+[data-theme="dark"] .entry::before {
+  filter: brightness(.58) saturate(.9) hue-rotate(10deg);
+}
+
+.entry-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px clamp(20px, 3vw, 56px);
+  padding-top: max(24px, env(safe-area-inset-top));
+}
+
+.entry-header .appearance {
+  border: 1px solid rgb(255 255 255 / 38%);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 34%);
+  padding: 2px 6px;
+}
+
+[data-theme="dark"] .entry-header .appearance {
+  border-color: var(--border);
+  background: var(--bg-surface);
+}
+
+.entry-header .icon-btn { border-radius: 50%; }
+
+.entry-main {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  padding: 24px 16px clamp(88px, 14vh, 180px);
+}
+
+.entry-card {
+  width: min(100%, 444px);
+  min-width: 0;
+  padding: 40px;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  box-shadow: 0 20px 65px rgb(25 58 119 / 13%), 0 4px 16px rgb(25 58 119 / 5%);
+  text-align: center;
+}
+
+.entry-card h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.entry-card p {
+  color: var(--text-muted);
+  margin: 10px 0 26px;
+}
+
+.entry-card .btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 11px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.entry-card .btn-primary:not(:disabled) { box-shadow: 0 5px 14px rgb(35 95 230 / 19%); }
+
+.connection-icon {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  margin: 6px auto 26px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-subtle) 45%, transparent);
+}
+
+.connection-icon svg,
+.connection-icon .spinner { width: 36px; height: 36px; }
+
+.connection-error {
+  overflow-wrap: anywhere;
+  background: var(--bg-page);
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.connection-error::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef6b65;
+  vertical-align: 2px;
+  margin-right: 10px;
+}
+
+.connection-state details { color: var(--text-muted); margin: 16px 0 -12px; }
+
+.connection-state summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  gap: 4px;
+  min-height: 36px;
+}
+
+.connection-state summary::-webkit-details-marker { display: none; }
+.connection-state summary:hover { color: var(--accent-text); }
+.connection-state summary svg { width: 16px; }
+.connection-state details[open] svg { transform: rotate(180deg); }
+.connection-state ol { margin-bottom: 0; text-align: left; padding-left: 22px; }
+.connection-state li + li { margin-top: 6px; }
+
+.login-body form, .login-body .alert { text-align: left; }
+.login-body .alert { font-size: 14px; line-height: 22px; }
+.login-body .field-label { color: var(--text); }
+.login-body .field-hint { font-size: 13px; }
+.login-input { position: relative; color: var(--text-muted); }
+.login-input > svg { position: absolute; top: 13px; left: 14px; pointer-events: none; }
+.login-input .input { height: 46px; padding-inline: 44px; font-size: 16px; }
+.login-input .icon-btn { position: absolute; right: 6px; top: 5px; color: inherit; }
+
+@media (max-width: 600px) {
+  .entry-header { padding-block: max(16px, env(safe-area-inset-top)) 16px; }
+  .entry-main { padding: 12px 16px 128px; }
+  .entry-card { padding: 30px 22px; border-radius: 20px; }
+  .entry-card h1 { font-size: 23px; }
+  .entry::before { background-position: 83% bottom; background-size: 670px auto; }
+}

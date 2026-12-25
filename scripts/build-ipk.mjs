@@ -147,8 +147,16 @@ const prermText = `#!/bin/sh
 [ -n "\${IPKG_INSTROOT}" ] && exit 0
 /etc/init.d/nikki-dash stop >/dev/null 2>&1 || true
 /etc/init.d/nikki-dash disable >/dev/null 2>&1 || true
+rpcd_dirty=0
 if uci -q get rpcd.nikki_dash_guest >/dev/null 2>&1; then
 \tuci -q delete rpcd.nikki_dash_guest
+\trpcd_dirty=1
+fi
+if uci -q get rpcd.nikki_dash_noauth >/dev/null 2>&1; then
+\tuci -q delete rpcd.nikki_dash_noauth
+\trpcd_dirty=1
+fi
+if [ "\$rpcd_dirty" = "1" ]; then
 \tuci -q commit rpcd
 \t/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 fi

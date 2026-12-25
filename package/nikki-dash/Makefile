@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=nikki-dash
-PKG_VERSION:=0.8.0
+PKG_VERSION:=0.9.0
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Klop233
@@ -98,9 +98,17 @@ define Package/nikki-dash/prerm
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 /etc/init.d/nikki-dash stop >/dev/null 2>&1 || true
 /etc/init.d/nikki-dash disable >/dev/null 2>&1 || true
-# Clean up dedicated guest login if LAN passwordless mode was active
+# Clean up dedicated passwordless logins if LAN guest/noauth mode was active
+rpcd_dirty=0
 if uci -q get rpcd.nikki_dash_guest >/dev/null 2>&1; then
 	uci -q delete rpcd.nikki_dash_guest
+	rpcd_dirty=1
+fi
+if uci -q get rpcd.nikki_dash_noauth >/dev/null 2>&1; then
+	uci -q delete rpcd.nikki_dash_noauth
+	rpcd_dirty=1
+fi
+if [ "$$rpcd_dirty" = "1" ]; then
 	uci -q commit rpcd
 	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 fi

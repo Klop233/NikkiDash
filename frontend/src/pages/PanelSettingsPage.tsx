@@ -146,7 +146,7 @@ export function PanelSettingsPage(props: {
       <div class="page-header">
         <div>
           <h1 class="page-title">面板访问与安全设置</h1>
-          <p class="page-desc">配置独立 uhttpd 端口、LAN / WAN HTTPS / LAN 免登录访问模式、主题与语言</p>
+          <p class="page-desc">配置独立 uhttpd 端口、LAN 认证 / 受限免登录 / 免鉴权 / WAN HTTPS 访问模式、主题与语言</p>
         </div>
       </div>
 
@@ -188,16 +188,17 @@ export function PanelSettingsPage(props: {
       <form class="stack" onSubmit={handleSave}>
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">访问模式（三选一，严格互斥）</h2>
+            <h2 class="card-title">访问模式（四选一，严格互斥）</h2>
             <span class="badge badge-accent mono">当前监听：{(access?.effective_listen_addrs || []).join(', ') || '—'}</span>
           </div>
 
-          <div class="grid-3">
+          <div class="grid-2">
             {(
               [
-                ['lan_auth', '仅 LAN 认证（推荐默认）', '仅监听 LAN 接口，需路由器账号密码登录。自动禁用免登录身份。'],
-                ['lan_guest', '仅 LAN 免登录', '仅监听 LAN 接口，启用受限的 nikki-dash-guest 会话（无通用 uci/file/exec 权限），严禁与 WAN 共存。'],
-                ['wan_https', 'WAN HTTPS 认证', '启用全接口 HTTPS 监听，强制路由器管理员登录并撤销免登录身份。不会自动放行防火墙。']
+                ['lan_auth', '仅 LAN 认证（推荐默认）', '仅监听 LAN 接口，需路由器账号密码登录。自动禁用免登录/免鉴权身份。'],
+                ['lan_guest', '仅 LAN 受限免登录', '仅监听 LAN 接口，自动进入且无感续期；受限 nikki-dash-guest 权限（不可改面板访问设置或安装核心）。'],
+                ['lan_noauth', '仅 LAN 免鉴权模式（完整面板权限）', '仅监听 LAN 接口，免登录直进且自动无感续期；开放 NikkiDash 全部功能（含面板设置与核心管理），不暴露系统 uci/file/exec。'],
+                ['wan_https', 'WAN HTTPS 认证', '启用全接口 HTTPS 监听，强制路由器管理员登录并撤销免登录/免鉴权身份。不会自动放行防火墙。']
               ] as Array<[AccessMode, string, string]>
             ).map(([m, title, desc]) => (
               <label
@@ -219,6 +220,18 @@ export function PanelSettingsPage(props: {
               </label>
             ))}
           </div>
+
+          {mode === 'lan_noauth' && (
+            <div class="alert alert-warning" role="status" style={{ marginTop: '16px', marginBottom: 0 }}>
+              <IconWarning className="alert-icon" />
+              <div class="alert-body">
+                <strong>免鉴权模式安全边界：</strong>
+                仅限受信任的局域网环境使用。局域网内任何设备均可免密执行 NikkiDash 全部管理操作（含修改访问设置、安装/更新核心与卸载旧版 LuCI），但权限仍严格限制在{' '}
+                <span class="mono">nikki-dash</span> ACL 内，<strong>不会</strong>启用 <span class="mono">uhttpd -a</span> 或开放路由器通用{' '}
+                <span class="mono">uci / file / exec</span> 接口，且严禁与 WAN 共存。
+              </div>
+            </div>
+          )}
 
           {mode === 'wan_https' && (
             <div class="alert alert-danger" role="alert" style={{ marginTop: '16px', marginBottom: 0 }}>

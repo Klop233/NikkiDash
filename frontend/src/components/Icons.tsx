@@ -141,6 +141,39 @@ export const IconSearch = ({ className }: Props) =>
     16
   );
 
+export const IconRefresh = ({ className }: Props) =>
+  svg(<path d="M17 3v5h-5M3 17v-5h5M3.5 7.5A7 7 0 0 1 16.8 8M16.5 12.5A7 7 0 0 1 3.2 12" />, className);
+
+export const IconOffline = ({ className }: Props) =>
+  svg(
+    <path d="m2 2 16 16M2 7q1.2-1.1 2.6-1.8M8.6 4A12 12 0 0 1 18 7M5 10a8 8 0 0 1 2.7-1.6M13.3 8.9Q14.2 9.3 15 10M7.8 13a3.7 3.7 0 0 1 4.4 0M10 16h.01" />,
+    className
+  );
+
+export const IconUser = ({ className }: Props) =>
+  svg(<><circle cx="10" cy="6" r="3.3" /><path d="M3.5 17a6.5 5 0 0 1 13 0" /></>, className);
+
+export const IconLock = ({ className }: Props) =>
+  svg(<><rect x="3.5" y="8" width="13" height="10" rx="2" /><path d="M6 8V6a4 4 0 0 1 8 0v2m-4 4v2" /></>, className);
+
+export const IconEye = ({ hidden }: { hidden: boolean }) =>
+  svg(
+    <>
+      <path d="M1.5 10S4.5 4 10 4s8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z" />
+      <circle cx="10" cy="10" r="2.5" />
+      {hidden && <path d="M2 2l16 16" />}
+    </>
+  );
+
+export const IconSignOut = ({ className }: Props) =>
+  svg(<path d="M8 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4m0-7h10m-4-4 4 4-4 4" />, className);
+
+export const IconActivity = ({ className }: Props) =>
+  svg(<path d="M1.5 10h4.2l3-7 3.4 14 2.5-7h3.9" />, className);
+
+export const IconPower = ({ className }: Props) =>
+  svg(<path d="M10 2v7M5.8 4.9a7 7 0 1 0 8.4 0" />, className);
+
 export const IconPlus = ({ className }: Props) =>
   svg(
     <>

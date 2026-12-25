@@ -11,6 +11,7 @@ import {
   loadStoredSession,
   saveStoredSession,
   setAuthExpiredHandler,
+  setAutoRenewHandler,
   setSessionSid,
   RpcError
 } from './api/ubus';
@@ -19,10 +20,10 @@ import { useTheme } from './hooks/useTheme';
 import { usePolling } from './hooks/usePolling';
 import { Layout, type PageId } from './components/Layout';
 import { ToastStack, type ToastItem } from './components/Toast';
-import { ConfirmModal } from './components/ConfirmModal';
 import { StateView } from './components/StateView';
+import { ConfirmModal } from './components/ConfirmModal';
 import { IconClose, IconError, IconInfo, IconSuccess, IconWarning } from './components/Icons';
-import { LoginPage } from './pages/LoginPage';
+import { EntryPage, LoginPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProxiesPage } from './pages/ProxiesPage';
@@ -179,7 +180,23 @@ export function App() {
       sid: res.sid,
       username: res.username,
       isGuest: true,
+      isNoAuth: false,
       isAdmin: false,
+      expiresAt: Date.now() + res.expires * 1000
+    };
+    saveStoredSession(sess, false);
+    setSession(sess);
+    setExpiredNotice(false);
+  }, [authInfo?.session_timeout]);
+
+  const performNoAuthLogin = useCallback(async () => {
+    const res = await loginSession('nikki-dash-noauth', '', authInfo?.session_timeout ?? 3600);
+    const sess: SessionState = {
+      sid: res.sid,
+      username: res.username,
+      isGuest: false,
+      isNoAuth: true,
+      isAdmin: true,
       expiresAt: Date.now() + res.expires * 1000
     };
     saveStoredSession(sess, false);
@@ -190,11 +207,14 @@ export function App() {
   const performLogin = useCallback(
     async (username: string, password: string, remember = true) => {
       const res = await loginSession(username, password, authInfo?.session_timeout ?? 3600);
+      const isGuest = res.username === 'nikki-dash-guest';
+      const isNoAuth = res.username === 'nikki-dash-noauth';
       const sess: SessionState = {
         sid: res.sid,
         username: res.username,
-        isGuest: res.username === 'nikki-dash-guest',
-        isAdmin: res.username !== 'nikki-dash-guest',
+        isGuest,
+        isNoAuth,
+        isAdmin: !isGuest,
         expiresAt: Date.now() + res.expires * 1000
       };
       saveStoredSession(sess, remember);
@@ -204,11 +224,71 @@ export function App() {
     [authInfo?.session_timeout]
   );
 
+  // Seamless silent session renewal for passwordless modes (lan_noauth / lan_guest)
+  useEffect(() => {
+    if (!session || (!session.isNoAuth && !session.isGuest)) {
+      setAutoRenewHandler(null);
+      return;
+    }
+    const isNoAuth = Boolean(session.isNoAuth);
+    const username = isNoAuth ? 'nikki-dash-noauth' : 'nikki-dash-guest';
+    const timeout = authInfo?.session_timeout ?? 3600;
+    setAutoRenewHandler(async () => {
+      try {
+        const res = await loginSession(username, '', timeout);
+        const nextSess: SessionState = {
+          sid: res.sid,
+          username: res.username,
+          isGuest: !isNoAuth,
+          isNoAuth,
+          isAdmin: isNoAuth,
+          expiresAt: Date.now() + res.expires * 1000
+        };
+        saveStoredSession(nextSess, false);
+        setSession(nextSess);
+        setExpiredNotice(false);
+        return res.sid;
+      } catch {
+        return null;
+      }
+    });
+    return () => setAutoRenewHandler(null);
+  }, [session?.isNoAuth, session?.isGuest, authInfo?.session_timeout]);
+
+  // Proactive background refresh before timeout so passwordless sessions never interrupt active usage
+  useEffect(() => {
+    if (!session || (!session.isNoAuth && !session.isGuest)) return;
+    const timeout = authInfo?.session_timeout ?? 3600;
+    const leadMs = Math.min(120_000, Math.floor(timeout * 200));
+    const delayMs = Math.max(10_000, session.expiresAt - Date.now() - leadMs);
+    const isNoAuth = Boolean(session.isNoAuth);
+    const username = isNoAuth ? 'nikki-dash-noauth' : 'nikki-dash-guest';
+    const timer = setTimeout(() => {
+      void loginSession(username, '', timeout)
+        .then((res) => {
+          const nextSess: SessionState = {
+            sid: res.sid,
+            username: res.username,
+            isGuest: !isNoAuth,
+            isNoAuth,
+            isAdmin: isNoAuth,
+            expiresAt: Date.now() + res.expires * 1000
+          };
+          saveStoredSession(nextSess, false);
+          setSession(nextSess);
+        })
+        .catch(() => {
+          // Reactive auto-renew in ubusCall handles fallback or expiry cleanly
+        });
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [session, authInfo?.session_timeout]);
+
   const bootstrap = useCallback(async () => {
     setBooting(true);
-    setBootError(null);
     try {
       const info = await fetchAuthInfo();
+      setBootError(null);
       setAuthInfo(info);
       try {
         if (info.default_theme && !localStorage.getItem('nikki_dash_theme')) setTheme(info.default_theme);
@@ -220,7 +300,11 @@ export function App() {
 
       // Restore persisted session across page refreshes & browser restarts after verifying with router
       const stored = loadStoredSession();
-      if (stored && stored.sid) {
+      const storedMatchesMode =
+        stored != null &&
+        (!stored.isGuest || info.lan_guest_enabled) &&
+        (!stored.isNoAuth || Boolean(info.lan_noauth_enabled));
+      if (stored && stored.sid && storedMatchesMode) {
         setSessionSid(stored.sid);
         const alive = await checkSessionAlive();
         if (alive) {
@@ -229,6 +313,27 @@ export function App() {
           return;
         }
         clearSessionSid();
+      } else if (stored) {
+        clearSessionSid();
+      }
+
+      if (info.lan_noauth_enabled) {
+        try {
+          const res = await loginSession('nikki-dash-noauth', '', info.session_timeout ?? 3600);
+          const sess: SessionState = {
+            sid: res.sid,
+            username: res.username,
+            isGuest: false,
+            isNoAuth: true,
+            isAdmin: true,
+            expiresAt: Date.now() + res.expires * 1000
+          };
+          saveStoredSession(sess, false);
+          setSession(sess);
+          return;
+        } catch {
+          // Stay on login screen if no-auth login fails
+        }
       }
 
       if (info.lan_guest_enabled) {
@@ -238,6 +343,7 @@ export function App() {
             sid: res.sid,
             username: res.username,
             isGuest: true,
+            isNoAuth: false,
             isAdmin: false,
             expiresAt: Date.now() + res.expires * 1000
           };
@@ -375,6 +481,7 @@ export function App() {
   };
 
   const handleModeChange = async (mode: ProxyMode) => {
+    if (!status?.running || !status.controller.reachable || statusError || mode === status.mode || busyAction || taskInFlight) return;
     setBusyAction(true);
     try {
       await nikkiApi.setMode(mode, false);
@@ -390,26 +497,38 @@ export function App() {
 
   const handleQuickUpdateSubscription = useCallback(
     async (subId: string) => {
+      setBusyAction(true);
       try {
         const res = await nikkiApi.updateSubscription(subId, true, `sub_${subId}_${Math.floor(Date.now() / 5000)}`);
         setActiveTask(res.task);
         notify('info', '已开始后台更新当前订阅...');
       } catch (err) {
         notify('error', (err as Error).message);
+      } finally {
+        setBusyAction(false);
       }
     },
     [notify]
   );
 
-  const handleLogout = async () => {
-    await logoutSession();
-    setSession(null);
-    setStatus(null);
-    setActiveTask(null);
-    setExpiredNotice(false);
-  };
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
-  const handleSwitchToAdminLogin = async () => {
+  useEffect(() => {
+    if (!session) {
+      setStatus(null);
+      setStatusError(null);
+      setActiveTask(null);
+      setProfiles(null);
+      setCapabilities(null);
+      setStopConfirm(false);
+      setToasts([]);
+    }
+  }, [session]);
+
+  const handleLogout = async () => {
+    setAutoRenewHandler(null);
     await logoutSession();
     setSession(null);
     setExpiredNotice(false);
@@ -421,44 +540,31 @@ export function App() {
     if (raw.startsWith('subscription:')) {
       const id = raw.slice('subscription:'.length);
       const sub = profiles?.subscriptions?.find((s) => s.id === id);
-      return sub ? `订阅: ${sub.name}` : raw;
+      return sub ? `${lang === 'en-US' ? 'Subscription' : '订阅'}: ${sub.name}` : raw;
     }
     return raw.replace(/^file:/, '');
-  }, [status?.profile, profiles?.subscriptions]);
+  }, [status?.profile, profiles?.subscriptions, lang]);
 
   const i18nVal = { lang, setLang, t: getDict(lang) };
 
-  if (booting) {
-    return (
-      <div class="login-wrap">
-        <StateView kind="loading" title="正在连接 NikkiDash..." message="检查认证模式与路由器 RPC 状态" />
-      </div>
-    );
-  }
-
-  if (bootError) {
-    return (
-      <div class="login-wrap">
-        <StateView
-          kind="error"
-          title="无法连接 NikkiDash 后端"
-          message={bootError}
-          actionLabel="重新连接"
-          onAction={bootstrap}
-        />
-      </div>
-    );
-  }
-
-  if (!session) {
+  if (booting || bootError || !session) {
     return (
       <I18nContext.Provider value={i18nVal}>
-        <LoginPage
-          authInfo={authInfo}
-          expiredNotice={expiredNotice}
-          onLogin={performLogin}
-          onGuestLogin={performGuestLogin}
-        />
+        <EntryPage
+          booting={booting}
+          bootError={bootError}
+          onRetry={bootstrap}
+          resolvedTheme={resolvedTheme}
+          onToggleTheme={toggleTheme}
+        >
+          <LoginPage
+            authInfo={authInfo}
+            expiredNotice={expiredNotice}
+            onLogin={performLogin}
+            onGuestLogin={performGuestLogin}
+            onNoAuthLogin={performNoAuthLogin}
+          />
+        </EntryPage>
       </I18nContext.Provider>
     );
   }
@@ -473,12 +579,11 @@ export function App() {
         profileDisplayName={friendlyProfileName}
         resolvedTheme={resolvedTheme}
         onToggleTheme={toggleTheme}
-        lang={lang}
-        onToggleLang={() => setLang(lang === 'zh-CN' ? 'en-US' : 'zh-CN')}
+        statusError={statusError}
+        onRefreshStatus={refreshStatus}
         onToggleService={handleToggleService}
         onModeChange={handleModeChange}
         onLogout={handleLogout}
-        onSwitchToAdminLogin={handleSwitchToAdminLogin}
         busyAction={busyAction || taskInFlight}
       >
         {activeTask && (
@@ -545,7 +650,7 @@ export function App() {
             statusError={statusError}
             profiles={profiles}
             profileDisplayName={friendlyProfileName}
-            busyAction={busyAction || taskInFlight}
+            busyAction={busyAction || taskInFlight || !!statusError || !!status?.active_tasks?.length}
             onRefreshStatus={refreshStatus}
             onToggleService={handleToggleService}
             onServiceAction={(a) => void runServiceAction(a)}
@@ -558,19 +663,23 @@ export function App() {
           />
         )}
 
-        {page === 'proxies' && (
+        {!status && !statusError && ['proxies', 'connections', 'rules'].includes(page) && (
+          <StateView kind="loading" title="正在读取路由器状态" />
+        )}
+
+        {page === 'proxies' && status && (
           <ProxiesPage
-            running={status?.running ?? false}
-            mode={status?.mode}
+            running={status.running}
+            mode={status.mode}
             initialGroup={targetProxyGroup}
             onConsumeInitialGroup={() => setTargetProxyGroup(null)}
             notify={notify}
           />
         )}
 
-        {page === 'connections' && <ConnectionsPage running={status?.running ?? false} notify={notify} />}
+        {page === 'connections' && status && <ConnectionsPage running={status.running} notify={notify} />}
 
-        {page === 'rules' && <RulesProvidersPage running={status?.running ?? false} notify={notify} />}
+        {page === 'rules' && status && <RulesProvidersPage running={status.running} notify={notify} />}
 
         {page === 'profiles' && (
           <ProfilesPage
@@ -606,7 +715,7 @@ export function App() {
             lang={lang}
             onThemeChange={setTheme}
             onLangChange={setLang}
-            onSwitchToAdminLogin={handleSwitchToAdminLogin}
+            onSwitchToAdminLogin={handleLogout}
             onTrackTask={setActiveTask}
             onRefreshCapabilities={() => void loadCapabilitiesAndProfiles()}
             notify={notify}

@@ -7,6 +7,7 @@ import {
   saveStoredSession,
   loadStoredSession,
   setAuthExpiredHandler,
+  setAutoRenewHandler,
   splitUtf8Chunks,
   RpcError
 } from '../frontend/src/api/ubus';
@@ -17,6 +18,7 @@ describe('ubus HTTP client security & resilience', () => {
   beforeEach(() => {
     clearSessionSid();
     setAuthExpiredHandler(null);
+    setAutoRenewHandler(null);
   });
 
   afterEach(() => {
@@ -73,6 +75,60 @@ describe('ubus HTTP client security & resilience', () => {
         ok: true,
         json: async () => ({ jsonrpc: '2.0', id: 2, error: { code: -32002, message: 'Access denied' } })
       }) as unknown as typeof fetch;
+
+    await expect(ubusCall('nikki-dash', 'get_status')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+    expect(getSessionSid()).toBe('');
+    expect(onExp).toHaveBeenCalledTimes(1);
+  });
+
+  it('silently auto-renews once across concurrent expired requests and retries transparently', async () => {
+    setSessionSid('11111111111111111111111111111111');
+    const onExp = vi.fn();
+    setAuthExpiredHandler(onExp);
+
+    const renewedSid = '22222222222222222222222222222222';
+    const renewFn = vi.fn().mockImplementation(async () => {
+      setSessionSid(renewedSid);
+      return renewedSid;
+    });
+    setAutoRenewHandler(renewFn);
+
+    globalThis.fetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+      const auth = (init.headers as Record<string, string>)['Authorization'];
+      if (auth === `Bearer ${renewedSid}`) {
+        return {
+          ok: true,
+          json: async () => ({ jsonrpc: '2.0', id: 2, result: { ok: true, renewed: true } })
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32001, message: 'Session not found' } })
+      };
+    }) as unknown as typeof fetch;
+
+    const [r1, r2] = await Promise.all([
+      ubusCall<{ ok: boolean; renewed: boolean }>('nikki-dash', 'get_status'),
+      ubusCall<{ ok: boolean; renewed: boolean }>('nikki-dash', 'get_profiles')
+    ]);
+
+    expect(r1.renewed).toBe(true);
+    expect(r2.renewed).toBe(true);
+    expect(renewFn).toHaveBeenCalledTimes(1);
+    expect(onExp).not.toHaveBeenCalled();
+    expect(getSessionSid()).toBe(renewedSid);
+  });
+
+  it('falls back to auth expired handler when auto-renew returns null', async () => {
+    setSessionSid('33333333333333333333333333333333');
+    const onExp = vi.fn();
+    setAuthExpiredHandler(onExp);
+    setAutoRenewHandler(vi.fn().mockResolvedValue(null));
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32001, message: 'Session not found' } })
+    }) as unknown as typeof fetch;
 
     await expect(ubusCall('nikki-dash', 'get_status')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
     expect(getSessionSid()).toBe('');
