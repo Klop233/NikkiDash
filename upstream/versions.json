@@ -2,10 +2,10 @@
   "schema_version": 1,
   "nikki": {
     "repo": "nikkinikki-org/OpenWrt-nikki",
-    "tag": "v1.26.2",
-    "pkg_version": "2026.10.10",
-    "commit": "31339d53b454f575082dc4e16510c96858e01921",
-    "published_at": "2026-10-10T09:29:47Z",
+    "tag": "v1.27.0",
+    "pkg_version": "2026.12.12",
+    "commit": "2f47af550bc2562f103b4966f494e456b0e0b931",
+    "published_at": "2026-12-12T11:16:47Z",
     "files": [
       {
         "path": "mixin.yaml",
@@ -24,18 +24,23 @@
       },
       {
         "path": "nikki.conf",
-        "sha256": "7d67418d19142423553c01f782fe2fdf1a88c1ce79a6cf6f97587c5a8ee659a9",
-        "size": 6582
+        "sha256": "3f3fad647a373ebfbb88eb0f1312e80f48b9689951d532d28524f1b3ddf7d5c1",
+        "size": 6360
+      },
+      {
+        "path": "nikki.hotplug.net",
+        "sha256": "b335592d3cc8a22e381e88773d2ca1166d5d3b690be6ef0f90baa980fca7ed56",
+        "size": 1935
       },
       {
         "path": "nikki.init",
-        "sha256": "e2716e7212ad1f94d8c3e858875d58877641db0a3d29ee462372919841a5fc38",
-        "size": 28781
+        "sha256": "254aeee772cb4bbe298c21dfb0c9c76774b5a96b155fdd1dc7cdef120927e39a",
+        "size": 28869
       },
       {
         "path": "nikki.upgrade",
-        "sha256": "3ee18e16c4e5fd0c81e3e73ee2d106a86e261fca47a46dee203af66d64ca8bae",
-        "size": 132
+        "sha256": "0a5395ee6a87dde34e104740809498cd4188e1dd1bd5aa3cde98abb749f32d10",
+        "size": 156
       },
       {
         "path": "scripts/debug.sh",
@@ -44,13 +49,13 @@
       },
       {
         "path": "scripts/firewall_include.sh",
-        "sha256": "e318294b7f12607d0e62ea0eee7fc11bbfcb85de430694092035adb9627520c4",
-        "size": 982
+        "sha256": "b44e58c649828d6dc8f0670151d1653723404b00d7fd6d6168fdb870db7a4e03",
+        "size": 801
       },
       {
         "path": "scripts/include.sh",
-        "sha256": "7e6d35d1c0f2d4341aa3b0e628c5a78838dcc5e5cf12e9185864c85671563f01",
-        "size": 2133
+        "sha256": "8c589e8eb733b9bb28282280444254f9ea6a2308f3d7ee14a7fcce1d1016586b",
+        "size": 2178
       },
       {
         "path": "uci-defaults/firewall.sh",
@@ -69,13 +74,13 @@
       },
       {
         "path": "ucode/hijack.ut",
-        "sha256": "d6ecab87c26d3bc093aecd2832dcc26e860bd70cddc66d720e07742330aa78ab",
-        "size": 30381
+        "sha256": "a59ab9480e1ee9f6958575a69d977e039c3f9cce6caf728f68ebf6da9161838c",
+        "size": 30287
       },
       {
         "path": "ucode/include.uc",
-        "sha256": "c4d81fa461a327a4e38ed441830c29d80533bc8391b2dac04cc2afa8ce9c3e4c",
-        "size": 1788
+        "sha256": "3499d22e05d3f849626da1381e5fa9a470359d9d705d5671e6e11c80d4c77f9a",
+        "size": 1865
       },
       {
         "path": "ucode/mixin.uc",
@@ -86,51 +91,51 @@
   },
   "mihomo": {
     "repo": "MetaCubeX/mihomo",
-    "tag": "v1.19.34",
-    "version": "1.19.34",
-    "published_at": "2026-11-11T07:01:35Z",
+    "tag": "v1.19.36",
+    "version": "1.19.36",
+    "published_at": "2026-12-24T13:46:01Z",
     "assets": {
       "x86_64": {
-        "file": "mihomo-linux-amd64-compatible-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-compatible-v1.19.34.gz",
-        "size": 22766457,
-        "sha256": "2763f5b414527f7baf6dc57e3f82f3ab561eedf34bfd7c2f2cde1f7e592efe06"
+        "file": "mihomo-linux-amd64-compatible-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-amd64-compatible-v1.19.36.gz",
+        "size": 25160087,
+        "sha256": "fd5dffb1d8b3a9428fc63b42dc31c7620165cb46a76e0fe313eb1d41ef4d0f69"
       },
       "aarch64_generic": {
-        "file": "mihomo-linux-arm64-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-arm64-v1.19.34.gz",
-        "size": 20684679,
-        "sha256": "daaf78a6240a282cdfd75bcbf98fe321f6bd52765cc29e79f344191198f0b50f"
+        "file": "mihomo-linux-arm64-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-arm64-v1.19.36.gz",
+        "size": 22864950,
+        "sha256": "8ded8c0519e8c10cecdc0e41f1317e798c47947f7337c91a562600ab3ce60925"
       },
       "aarch64_cortex-a53": {
-        "file": "mihomo-linux-arm64-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-arm64-v1.19.34.gz",
-        "size": 20684679,
-        "sha256": "daaf78a6240a282cdfd75bcbf98fe321f6bd52765cc29e79f344191198f0b50f"
+        "file": "mihomo-linux-arm64-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-arm64-v1.19.36.gz",
+        "size": 22864950,
+        "sha256": "8ded8c0519e8c10cecdc0e41f1317e798c47947f7337c91a562600ab3ce60925"
       },
       "aarch64_cortex-a72": {
-        "file": "mihomo-linux-arm64-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-arm64-v1.19.34.gz",
-        "size": 20684679,
-        "sha256": "daaf78a6240a282cdfd75bcbf98fe321f6bd52765cc29e79f344191198f0b50f"
+        "file": "mihomo-linux-arm64-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-arm64-v1.19.36.gz",
+        "size": 22864950,
+        "sha256": "8ded8c0519e8c10cecdc0e41f1317e798c47947f7337c91a562600ab3ce60925"
       },
       "arm_cortex-a7_neon-vfpv4": {
-        "file": "mihomo-linux-armv7-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-armv7-v1.19.34.gz",
-        "size": 21048350,
-        "sha256": "aa5e51572e29ce22ace7b6e28e611e1f1f635210d76420d161ce12a5431bf93e"
+        "file": "mihomo-linux-armv7-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-armv7-v1.19.36.gz",
+        "size": 23308791,
+        "sha256": "e280af3d2ddec6b0d9d41d11c3369cd5e12104668750c1f044ec62375192df6c"
       },
       "mipsel_24kc": {
-        "file": "mihomo-linux-mipsle-softfloat-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-mipsle-softfloat-v1.19.34.gz",
-        "size": 20243322,
-        "sha256": "b34bbb86196c32915abf4a5b361c11218ea1da4344a353768f570e79f69d2c04"
+        "file": "mihomo-linux-mipsle-softfloat-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-mipsle-softfloat-v1.19.36.gz",
+        "size": 22430032,
+        "sha256": "9f3675475ad3db8241ba05d505e47bbcf2ef7bc2548c9eb791bdcb9a8c5520af"
       },
       "riscv64_generic": {
-        "file": "mihomo-linux-riscv64-v1.19.34.gz",
-        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-riscv64-v1.19.34.gz",
-        "size": 20918299,
-        "sha256": "0778b1f9c3449be12071c5f5c59b7599009158d0ebe92856f5f3d81f22704d62"
+        "file": "mihomo-linux-riscv64-v1.19.36.gz",
+        "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.36/mihomo-linux-riscv64-v1.19.36.gz",
+        "size": 23162405,
+        "sha256": "9ec0b44389370bac6a7dd2f85edeb91dc7e42dc63cf2a1b64eb4c05069a0f559"
       }
     }
   }
